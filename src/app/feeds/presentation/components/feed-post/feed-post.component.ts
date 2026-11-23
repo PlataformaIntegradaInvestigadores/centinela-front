@@ -77,7 +77,7 @@ export class FeedPostComponent implements OnInit, OnDestroy, AfterViewInit {
     return !!this.post.moderation?.is_blocked;
   }
 
-  /** Solo se revela lo que el backend no redactó (moderadores ven el original). */
+  /** Solo se revela lo que el backend no redactó. El texto bloqueado llega como aviso. */
   get canRevealContent(): boolean {
     return !this.isBlocked || this.post.content !== BLOCKED_PLACEHOLDER;
   }

@@ -3,7 +3,6 @@ import { Component, Input, HostListener, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService } from 'src/app/auth/domain/services/auth.service';
 import { AuthModalService } from 'src/app/auth/domain/services/auth-modal.service';
-import { ModerationService } from 'src/app/moderation/domain/services/moderation.service';
 import { User } from 'src/app/group/presentation/user.interface';
 import {
   faSearch,
@@ -21,6 +20,7 @@ import {
   faTimes,
   faChartBar,
   faInfoCircle,
+  faPeopleGroup,
 } from '@fortawesome/free-solid-svg-icons';
 
 @Component({
@@ -56,13 +56,12 @@ export class HeaderComponent implements OnInit {
   faTimes = faTimes;
   faChartBar = faChartBar;
   faInfoCircle = faInfoCircle;
-  isModerator = false;
+  faPeopleGroup = faPeopleGroup;
 
   constructor(
     private router: Router,
     private authService: AuthService,
     private authModalService: AuthModalService,
-    private moderationService: ModerationService,
   ) {}
 
   toggleNav() {
@@ -113,11 +112,6 @@ export class HeaderComponent implements OnInit {
 
   ngOnInit(): void {
     this.showLogin = !this.authService.isLoggedIn();
-    if (!this.showLogin) {
-      this.moderationService
-        .isModerator()
-        .subscribe((isModerator) => (this.isModerator = isModerator));
-    }
     if (!this.showLogin && this.authService.isUser()) {
       this.loadUsers();
     }
@@ -200,6 +194,27 @@ export class HeaderComponent implements OnInit {
   }
 
   /**
+   * «Conformar equipo»: el recomendador ético vive en el módulo de grupos del perfil
+   * (/profile/:id/my-groups#ethical-team-builder). Sin sesión de investigador (p. ej. demo
+   * local sin identity-service) se usa la página pública /home/team-builder.
+   */
+  get teamBuilderLink(): string[] {
+    const userId = this.researcherId();
+    return userId ? ['/profile', userId, 'my-groups'] : ['/home/team-builder'];
+  }
+
+  get teamBuilderFragment(): string | undefined {
+    return this.researcherId() ? 'ethical-team-builder' : undefined;
+  }
+
+  private researcherId(): string | null {
+    if (!this.authService.isLoggedIn() || !this.authService.isUser()) {
+      return null;
+    }
+    return this.authService.getUserId() || null;
+  }
+
+  /**
    * Check if current user is a company
    */
   isCompany(): boolean {
@@ -219,7 +234,7 @@ export class HeaderComponent implements OnInit {
   getUserType(): string {
     const userType = this.authService.getUserType();
     if (userType === 'company') return 'Company';
-    return this.isModerator ? 'Moderator' : 'Researcher';
+    return 'Researcher';
   }
 
   toggleUserMenu() {

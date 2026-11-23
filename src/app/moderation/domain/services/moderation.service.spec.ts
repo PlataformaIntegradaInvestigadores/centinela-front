@@ -20,38 +20,6 @@ describe('ModerationService', () => {
     localStorage.removeItem('accessToken');
   });
 
-  describe('isModerator', () => {
-    it('returns false without a token and makes no request', () => {
-      localStorage.removeItem('accessToken');
-      let result: boolean | undefined;
-      service.isModerator().subscribe((value) => (result = value));
-      expect(result).toBeFalse();
-    });
-
-    it('asks social-service once per token and caches the answer', () => {
-      const results: boolean[] = [];
-      service.isModerator().subscribe((value) => results.push(value));
-      const req = http.expectOne(`${base}/moderation/me/`);
-      expect(req.request.headers.get('Authorization')).toBe('Bearer tok-1');
-      req.flush({ is_moderator: true });
-      service.isModerator().subscribe((value) => results.push(value));
-      http.expectNone(`${base}/moderation/me/`);
-      expect(results).toEqual([true, true]);
-    });
-
-    it('re-checks when the token changes and treats errors as non-moderator', () => {
-      service.isModerator().subscribe();
-      http.expectOne(`${base}/moderation/me/`).flush({ is_moderator: true });
-      localStorage.setItem('accessToken', 'tok-2');
-      let result: boolean | undefined;
-      service.isModerator().subscribe((value) => (result = value));
-      http
-        .expectOne(`${base}/moderation/me/`)
-        .flush({ detail: 'x' }, { status: 500, statusText: 'Server Error' });
-      expect(result).toBeFalse();
-    });
-  });
-
   describe('report', () => {
     it('posts a trimmed reason for a post', () => {
       service.report('post', 'p1', '  insulto  ').subscribe();

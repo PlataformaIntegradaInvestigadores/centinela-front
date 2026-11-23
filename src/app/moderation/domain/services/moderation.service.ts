@@ -1,7 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular/common/http';
-import { Observable, of } from 'rxjs';
-import { catchError, map, shareReplay } from 'rxjs/operators';
+import { Observable } from 'rxjs';
 import { environment } from 'src/environments/environment';
 import {
   ModeratedContentType,
@@ -26,38 +25,16 @@ export const REPORT_ERROR_MESSAGES: Partial<Record<number, string>> = {
 })
 export class ModerationService {
   private readonly baseUrl = `${environment.apiSocial}/v1`;
-  private moderatorCheck$: Observable<boolean> | null = null;
-  private moderatorCheckToken: string | null = null;
 
   constructor(private http: HttpClient) {}
 
   private getHeaders(): HttpHeaders {
+    let headers = new HttpHeaders({ 'Content-Type': 'application/json' });
     const token = localStorage.getItem('accessToken');
-    return new HttpHeaders({
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    });
-  }
-
-  /** Can the current user use the review queue? (cached per access token) */
-  isModerator(): Observable<boolean> {
-    const token = localStorage.getItem('accessToken');
-    if (!token) {
-      return of(false);
+    if (token) {
+      headers = headers.set('Authorization', `Bearer ${token}`);
     }
-    if (!this.moderatorCheck$ || this.moderatorCheckToken !== token) {
-      this.moderatorCheckToken = token;
-      this.moderatorCheck$ = this.http
-        .get<{ is_moderator: boolean }>(`${this.baseUrl}/moderation/me/`, {
-          headers: this.getHeaders(),
-        })
-        .pipe(
-          map((response) => !!response.is_moderator),
-          catchError(() => of(false)),
-          shareReplay(1),
-        );
-    }
-    return this.moderatorCheck$;
+    return headers;
   }
 
   report(contentType: ModeratedContentType, id: string, reason?: string): Observable<ReportResult> {

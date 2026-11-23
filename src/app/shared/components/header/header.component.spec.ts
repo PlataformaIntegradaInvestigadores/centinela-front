@@ -5,14 +5,11 @@ import { of, throwError } from 'rxjs';
 import { HeaderComponent } from './header.component';
 import { AuthService } from 'src/app/auth/domain/services/auth.service';
 import { AuthModalService } from 'src/app/auth/domain/services/auth-modal.service';
-import { ModerationService } from 'src/app/moderation/domain/services/moderation.service';
-
 describe('HeaderComponent', () => {
   let component: HeaderComponent;
   let authServiceSpy: jasmine.SpyObj<AuthService>;
   let authModalSpy: jasmine.SpyObj<AuthModalService>;
   let routerSpy: jasmine.SpyObj<Router>;
-  let moderationServiceSpy: jasmine.SpyObj<ModerationService>;
 
   beforeEach(() => {
     authServiceSpy = jasmine.createSpyObj('AuthService', [
@@ -32,9 +29,6 @@ describe('HeaderComponent', () => {
     // never resolve it here so a real reload can't fire mid test-run.
     routerSpy.navigate.and.returnValue(new Promise<boolean>(() => {}));
 
-    moderationServiceSpy = jasmine.createSpyObj('ModerationService', ['isModerator']);
-    moderationServiceSpy.isModerator.and.returnValue(of(false));
-
     TestBed.configureTestingModule({
       declarations: [HeaderComponent],
       schemas: [NO_ERRORS_SCHEMA],
@@ -42,7 +36,6 @@ describe('HeaderComponent', () => {
         { provide: AuthService, useValue: authServiceSpy },
         { provide: AuthModalService, useValue: authModalSpy },
         { provide: Router, useValue: routerSpy },
-        { provide: ModerationService, useValue: moderationServiceSpy },
       ],
     });
 
@@ -69,22 +62,6 @@ describe('HeaderComponent', () => {
       component.ngOnInit();
       expect(component.showLogin).toBeFalse();
       expect(authServiceSpy.getUsers).toHaveBeenCalled();
-    });
-
-    it('flags moderators so their role label reads Moderator', () => {
-      authServiceSpy.isLoggedIn.and.returnValue(true);
-      authServiceSpy.isUser.and.returnValue(false);
-      moderationServiceSpy.isModerator.and.returnValue(of(true));
-      component.ngOnInit();
-      expect(component.isModerator).toBeTrue();
-      expect(component.getUserType()).toBe('Moderator');
-    });
-
-    it('does not check moderator status when logged out', () => {
-      authServiceSpy.isLoggedIn.and.returnValue(false);
-      component.ngOnInit();
-      expect(moderationServiceSpy.isModerator).not.toHaveBeenCalled();
-      expect(component.isModerator).toBeFalse();
     });
 
     it('does not load users for a logged-in company', () => {
@@ -262,6 +239,27 @@ describe('HeaderComponent', () => {
       component.logout();
       expect(authServiceSpy.logout).toHaveBeenCalled();
       expect(routerSpy.navigate).toHaveBeenCalledWith(['/home']);
+    });
+  });
+  describe('teamBuilderLink', () => {
+    it('points a logged-in researcher to the groups module of their profile', () => {
+      authServiceSpy.isLoggedIn.and.returnValue(true);
+      authServiceSpy.isUser.and.returnValue(true);
+      authServiceSpy.getUserId.and.returnValue('u-1');
+      expect(component.teamBuilderLink).toEqual(['/profile', 'u-1', 'my-groups']);
+      expect(component.teamBuilderFragment).toBe('ethical-team-builder');
+    });
+
+    it('falls back to the public team builder without a researcher session', () => {
+      authServiceSpy.isLoggedIn.and.returnValue(false);
+      expect(component.teamBuilderLink).toEqual(['/home/team-builder']);
+      expect(component.teamBuilderFragment).toBeUndefined();
+      authServiceSpy.isLoggedIn.and.returnValue(true);
+      authServiceSpy.isUser.and.returnValue(true);
+      authServiceSpy.getUserId.and.returnValue(null);
+      expect(component.teamBuilderLink).toEqual(['/home/team-builder']);
+      authServiceSpy.isUser.and.returnValue(false);
+      expect(component.teamBuilderFragment).toBeUndefined();
     });
   });
 });

@@ -1,34 +1,20 @@
-import { Component, OnInit } from '@angular/core';
+import { Component } from '@angular/core';
 import { Router } from '@angular/router';
-import { AuthenticationService } from 'src/app/search-engine/domain/services/authentication.service';
-import { ModerationService } from 'src/app/moderation/domain/services/moderation.service';
+import { AdminSessionService } from 'src/app/search-engine/domain/services/admin-session.service';
 
 @Component({
   selector: 'app-sidebar',
   templateUrl: './sidebar.component.html',
   styleUrls: ['./sidebar.component.css'],
 })
-export class SidebarDashboardComponent implements OnInit {
-  /** Admin session from the /admin login (existing loginGuard pattern). */
-  isAdmin = false;
-  /** Centinela account listed as moderator in social-service. */
-  isModerator = false;
-
+export class SidebarDashboardComponent {
   constructor(
     private router: Router,
-    private authenticationService: AuthenticationService,
-    private moderationService: ModerationService,
+    private adminSession: AdminSessionService,
   ) {}
 
-  ngOnInit(): void {
-    this.isAdmin = this.authenticationService.isAuthenticated();
-    this.moderationService
-      .isModerator()
-      .subscribe((isModerator) => (this.isModerator = isModerator));
-  }
-
   logout() {
-    localStorage.removeItem('authState');
+    this.adminSession.clear();
     this.router.navigate(['/admin']);
   }
 }
