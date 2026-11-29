@@ -85,6 +85,55 @@
         términos en entrenamiento:
         {{ study.topic_quality_train.term_diversity | percent: '1.1-1' }}.
       </p>
+      <section *ngIf="study.topic_comparison as comparison" aria-labelledby="candidate-heading">
+        <h3 id="candidate-heading">Comparación de modelos temáticos</h3>
+        <p>
+          Se ordenan por coherencia de los términos (NPMI) en validación y, en caso de empate, por
+          diversidad. La cobertura indica qué proporción de documentos recibió un tema.
+        </p>
+        <div
+          class="table-scroll"
+          tabindex="0"
+          role="region"
+          aria-label="Modelos temáticos en validación"
+        >
+          <table>
+            <caption>
+              Validación
+              {{
+                study.protocol.topic_fit_end + 1
+              }}–{{
+                study.protocol.validation_end
+              }}
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Configuración</th>
+                <th scope="col">Temas</th>
+                <th scope="col">Documentos</th>
+                <th scope="col">NPMI</th>
+                <th scope="col">Diversidad</th>
+                <th scope="col">Cobertura</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let item of comparison.candidates">
+                <th scope="row">{{ item.candidate_id }}</th>
+                <td>{{ item.topics }}</td>
+                <td>{{ item.documents | number }}</td>
+                <td>{{ item.npmi | number: '1.3-3' }}</td>
+                <td>{{ item.diversity | percent: '1.1-1' }}</td>
+                <td>{{ item.coverage | percent: '1.1-1' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Primero según el criterio de validación:
+          <strong>{{ comparison.selected_by_validation }}</strong
+          >. La interpretación de los temas por especialistas sigue pendiente.
+        </p>
+      </section>
       <form class="filters" (ngSubmit)="applyRange()" novalidate>
         <label>Desde el año <input type="number" name="fromYear" [(ngModel)]="fromYear" /></label>
         <label>Hasta el año <input type="number" name="toYear" [(ngModel)]="toYear" /></label>

@@ -131,6 +131,37 @@ describe('StudyPageComponent', () => {
     }).compileComponents();
     fixture = TestBed.createComponent(StudyPageComponent);
   });
+  it('shows validation metrics with their denominator and selected candidate', () => {
+    const response = study();
+    response.topic_comparison = {
+      selected_by_validation: 'nmf_demo',
+      active_model_id: 'm1',
+      candidates: [
+        {
+          candidate_id: 'nmf_demo',
+          model_id: 'm1',
+          topics: 2,
+          npmi: 0.342,
+          diversity: 0.8,
+          coverage: 0.95,
+          documents: 80,
+        },
+      ],
+    };
+    service.load.and.returnValue(of(response));
+    fixture.detectChanges();
+    const cells = fixture.nativeElement.querySelector(
+      '[aria-label="Modelos temáticos en validación"] tbody tr',
+    ).cells;
+    expect(Array.from(cells, (cell: HTMLElement) => cell.textContent?.trim())).toEqual([
+      'nmf_demo',
+      '2',
+      '80',
+      '0.342',
+      '80.0%',
+      '95.0%',
+    ]);
+  });
   it('renders data, exact explanation scale and a worse-than-reference warning', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.state).toBe('ready');

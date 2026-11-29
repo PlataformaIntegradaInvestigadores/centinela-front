@@ -1,6 +1,10 @@
 <main class="mx-auto max-w-7xl p-6" aria-labelledby="corpus-heading">
   <a routerLink="/home" class="underline">Volver a Centinela</a>
-  <p><a routerLink="/research-analytics/map" class="underline">Explorar mapa de relaciones temáticas</a></p>
+  <p>
+    <a routerLink="/research-analytics/map" class="underline"
+      >Explorar mapa de relaciones temáticas</a
+    >
+  </p>
   <p>
     <a routerLink="/research-analytics/lineage" class="underline"
       >Datos y procedencia del estudio</a
@@ -76,11 +80,12 @@
           <dt>Sin resumen</dt>
           <dd>{{ data.diagnostics.missing_abstracts | number }}</dd>
         </div>
-        <div>
-          <dt>Modelos y explicaciones</dt>
-          <dd>En proceso</dd>
-        </div>
       </dl>
+      <p *ngIf="data.status === 'ready_for_research_preparation'">
+        Los conteos de autores y afiliaciones del artículo corresponden al registro de origen. Las
+        relaciones exportadas cubren el catálogo local. El campo corpus conserva su valor original y
+        se excluye de los filtros de selección.
+      </p>
       <p>
         Las cifras anuales son descriptivas. No representan pronósticos ni una cobertura completa
         verificada.

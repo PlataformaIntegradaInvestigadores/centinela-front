@@ -49,6 +49,19 @@ export interface ForecastPartition {
 }
 
 export interface ResearchStudy {
+  topic_comparison?: {
+    selected_by_validation: string;
+    active_model_id: string;
+    candidates: {
+      candidate_id: string;
+      model_id: string;
+      topics: number;
+      npmi: number;
+      diversity: number;
+      coverage: number;
+      documents: number;
+    }[];
+  };
   storage_lineage?: { release_id: string; storage_scope: string };
   run_id: string;
   status: string;
