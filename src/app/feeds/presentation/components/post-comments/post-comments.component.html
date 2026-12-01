@@ -10,13 +10,13 @@
 
   <!-- Write a comment section -->
   <div class="flex items-start space-x-3 mb-4">
-    <img src="/assets/profile.png" alt="Tu foto" class="w-8 h-8 rounded-full object-cover" />
+    <img src="/assets/profile.png" alt="Your photo" class="w-8 h-8 rounded-full object-cover" />
 
     <div class="flex-1">
       <div class="relative">
         <textarea
           [(ngModel)]="newCommentContent"
-          placeholder="Escribe un comentario..."
+          placeholder="Write a comment..."
           class="w-full p-3 pr-12 bg-gray-100 rounded-2xl resize-none focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all text-sm"
           rows="1"
           (keyup.enter)="submitComment()"
@@ -39,7 +39,7 @@
   <!-- Loading state -->
   <div class="flex justify-center py-4" *ngIf="isLoadingComments">
     <i class="fas fa-spinner fa-spin text-gray-400"></i>
-    <span class="ml-2 text-gray-500 text-sm">Cargando comentarios...</span>
+    <span class="ml-2 text-gray-500 text-sm">Loading comments...</span>
   </div>
 
   <!-- Comments list -->
@@ -50,7 +50,7 @@
     >
       <img
         [src]="comment.author.profile_picture || '/assets/profile.png'"
-        [alt]="comment.author.first_name || 'Usuario'"
+        [alt]="comment.author.first_name || 'User'"
         class="w-8 h-8 rounded-full object-cover"
       />
 
@@ -59,9 +59,19 @@
           <div class="font-semibold text-sm text-gray-900">
             {{ comment.author.first_name }} {{ comment.author.last_name }}
           </div>
-          <div class="text-sm text-gray-800 mt-1">
-            {{ comment.content }}
+          <div class="mt-1" *ngIf="isConcealed(comment); else commentBody">
+            <app-moderation-warning
+              [compact]="true"
+              [blocked]="isBlocked(comment)"
+              [canReveal]="canReveal(comment)"
+              (reveal)="revealComment(comment)"
+            ></app-moderation-warning>
           </div>
+          <ng-template #commentBody>
+            <div class="text-sm text-gray-800 mt-1">
+              {{ comment.content }}
+            </div>
+          </ng-template>
         </div>
 
         <div class="flex items-center space-x-4 mt-1 text-xs text-gray-500">
@@ -74,26 +84,55 @@
           >
             <i [class]="comment.is_liked ? 'fas fa-heart' : 'far fa-heart'" class="mr-1"></i>
             {{ comment.likes_count > 0 ? comment.likes_count : '' }}
-            {{ comment.is_liked ? 'Te gusta' : 'Me gusta' }}
+            {{ comment.is_liked ? 'Liked' : 'Like' }}
           </button>
 
           <span>{{ formatDate(comment.created_at) }}</span>
+
+          <span
+            *ngIf="isPending(comment) && isOwnComment(comment)"
+            class="text-gray-400 italic"
+            title="Being checked automatically"
+          >
+            <i class="fas fa-circle-notch fa-spin mr-1"></i>Checking…
+          </span>
+
+          <button
+            *ngIf="canReportComment(comment)"
+            (click)="openReport(comment)"
+            class="text-gray-500 hover:text-amber-600 font-medium"
+          >
+            Report
+          </button>
 
           <button
             *ngIf="canDeleteComment(comment)"
             (click)="deleteComment(comment)"
             class="text-red-500 hover:text-red-700 font-medium"
           >
-            Eliminar
+            Delete
           </button>
         </div>
       </div>
     </div>
   </div>
 
+  <p *ngIf="reportFeedback" class="mt-3 text-xs text-gray-500">
+    <i class="fas fa-flag text-amber-500 mr-1"></i>{{ reportFeedback }}
+  </p>
+
+  <app-report-dialog
+    [open]="!!reportingComment"
+    subject="this comment"
+    [isSubmitting]="isReporting"
+    [error]="reportError"
+    (submitted)="submitReport($event)"
+    (cancelled)="reportingComment = null"
+  ></app-report-dialog>
+
   <!-- Empty state -->
   <div *ngIf="!isLoadingComments && comments.length === 0" class="text-center py-6 text-gray-500">
     <i class="fas fa-comment text-2xl mb-2"></i>
-    <p class="text-sm">Aún no hay comentarios. ¡Sé el primero en comentar!</p>
+    <p class="text-sm">No comments yet. Be the first to comment!</p>
   </div>
 </div>

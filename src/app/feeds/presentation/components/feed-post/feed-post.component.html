@@ -10,32 +10,47 @@
   >
   </app-post-header>
 
-  <!-- Post Content -->
-  <app-post-content
-    [content]="post.content"
-    [displayContent]="displayContent"
-    [showFullContent]="showFullContent"
-    [shouldTruncateContent]="shouldTruncateContent"
-    [tags]="post.tags || []"
-    (toggleContent)="toggleFullContent()"
-  >
-  </app-post-content>
-
-  <!-- Poll Section -->
-  <div class="px-4">
-    <app-post-poll *ngIf="post.poll" [poll]="post.poll" (optionClick)="onPollOptionClick($event)">
-    </app-post-poll>
+  <!-- Moderación: advertencia en lugar del contenido oculto -->
+  <div class="px-4 pb-3" *ngIf="isContentConcealed; else postBody">
+    <app-moderation-warning
+      [blocked]="isBlocked"
+      [canReveal]="canRevealContent"
+      (reveal)="revealContent()"
+    ></app-moderation-warning>
   </div>
 
-  <!-- Post Files -->
-  <div class="px-4">
-    <app-post-files
-      [files]="post.files || []"
-      (fileOpen)="openFile($event)"
-      (fileDownload)="downloadFile($event)"
+  <ng-template #postBody>
+    <!-- Post Content -->
+    <app-post-content
+      [content]="post.content"
+      [displayContent]="displayContent"
+      [showFullContent]="showFullContent"
+      [shouldTruncateContent]="shouldTruncateContent"
+      [tags]="post.tags || []"
+      (toggleContent)="toggleFullContent()"
     >
-    </app-post-files>
-  </div>
+    </app-post-content>
+
+    <!-- Poll Section -->
+    <div class="px-4">
+      <app-post-poll *ngIf="post.poll" [poll]="post.poll" (optionClick)="onPollOptionClick($event)">
+      </app-post-poll>
+    </div>
+
+    <!-- Post Files -->
+    <div class="px-4">
+      <app-post-files
+        [files]="post.files || []"
+        (fileOpen)="openFile($event)"
+        (fileDownload)="downloadFile($event)"
+      >
+      </app-post-files>
+    </div>
+  </ng-template>
+
+  <p *ngIf="reportFeedback" class="px-4 pb-2 text-xs text-gray-500">
+    <i class="fas fa-flag text-amber-500 mr-1"></i>{{ reportFeedback }}
+  </p>
 
   <!-- Post Actions -->
   <app-post-actions
@@ -45,9 +60,20 @@
     [isLiking]="isLiking"
     [showCommentsSection]="showCommentsSection"
     (likeClick)="onLikeClick()"
+    [canReport]="canReportPost"
     (commentToggle)="showCommentsSection = !showCommentsSection"
+    (reportClick)="openReportDialog()"
   >
   </app-post-actions>
+
+  <app-report-dialog
+    [open]="showReportDialog"
+    subject="this post"
+    [isSubmitting]="isReporting"
+    [error]="reportError"
+    (submitted)="submitReport($event)"
+    (cancelled)="showReportDialog = false"
+  ></app-report-dialog>
 
   <!-- Comments Section -->
   <div class="border-t border-gray-100 bg-gray-50" *ngIf="showCommentsSection">
@@ -82,7 +108,7 @@
         <button
           type="button"
           class="media-close media-close-mobile"
-          aria-label="Cerrar imagen"
+          aria-label="Close image"
           (click)="closeMediaViewer()"
         >
           <i class="fas fa-times"></i>
@@ -92,7 +118,7 @@
           *ngIf="hasMultipleImages"
           type="button"
           class="media-nav media-nav-prev"
-          aria-label="Imagen anterior"
+          aria-label="Previous image"
           (click)="showPreviousMedia()"
         >
           <i class="fas fa-chevron-left"></i>
@@ -100,7 +126,7 @@
 
         <img
           [src]="getSelectedMediaUrl()"
-          [alt]="selectedMediaFile.original_filename || 'Imagen de la publicación'"
+          [alt]="selectedMediaFile.original_filename || 'Post image'"
           class="media-viewer-image"
         />
 
@@ -108,7 +134,7 @@
           *ngIf="hasMultipleImages"
           type="button"
           class="media-nav media-nav-next"
-          aria-label="Siguiente imagen"
+          aria-label="Next image"
           (click)="showNextMedia()"
         >
           <i class="fas fa-chevron-right"></i>
@@ -135,7 +161,7 @@
           <button
             type="button"
             class="media-close"
-            aria-label="Cerrar imagen"
+            aria-label="Close image"
             (click)="closeMediaViewer()"
           >
             <i class="fas fa-times"></i>
@@ -153,7 +179,7 @@
               class="media-see-more"
               (click)="toggleMediaContent()"
             >
-              {{ showFullMediaContent ? 'Ver menos' : 'Ver más' }}
+              {{ showFullMediaContent ? 'Show less' : 'Show more' }}
             </button>
           </div>
 
@@ -191,7 +217,7 @@
         <div class="media-context-actions" *ngIf="showActions">
           <button type="button" [class.media-action-active]="post.is_liked" (click)="onLikeClick()">
             <i [ngClass]="post.is_liked ? 'fas fa-heart' : 'far fa-heart'"></i>
-            Me gusta
+            Like
           </button>
         </div>
       </aside>
