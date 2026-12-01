@@ -264,6 +264,70 @@ describe('coauthor-graph-layout', () => {
     });
   });
 
+  describe('packed rings regressions', () => {
+    const packedOpts = (scale: 'small' | 'medium' | 'large') => ({
+      nodeR: SCALE_CONFIG[scale].maxR,
+      rootR: SCALE_CONFIG[scale].rootR,
+      labelSize: 11,
+      maxPerRing: 1000,
+      packed: true,
+      ringGap: 8,
+    });
+    const direct = (n: number): RingNode[] =>
+      Array.from({ length: n }, (_, i) => ({ id: String(i + 2), weight: 1, level: 1 }));
+
+    it('never leaves a single author alone on the last ring', () => {
+      (['small', 'medium', 'large'] as const).forEach((scale) => {
+        for (let n = 2; n <= 150; n++) {
+          const rings = [...ringLayout(direct(n), [], packedOpts(scale)).values()].map(
+            (p) => p.ring,
+          );
+          const last = Math.max(...rings);
+          const onLast = rings.filter((r) => r === last).length;
+          if (onLast === 1) fail(`${scale} n=${n}: last ring holds 1 author`);
+        }
+      });
+    });
+
+    const angleGap = (a: number, b: number) => {
+      const d = Math.abs(a - b) % (2 * Math.PI);
+      return Math.min(d, 2 * Math.PI - d);
+    };
+
+    it('places expanded authors next to the author they came from', () => {
+      const nodes: RingNode[] = [
+        ...direct(8),
+        ...['x1', 'x2', 'x3', 'x4', 'x5'].map((id) => ({ id, weight: 1, level: 2, parentId: '4' })),
+      ];
+      const pos = ringLayout(nodes, [], packedOpts('large'));
+      const parent = pos.get('4')!;
+      ['x1', 'x2', 'x3', 'x4', 'x5'].forEach((id) => {
+        expect(pos.get(id)!.ring).toBeGreaterThan(parent.ring);
+        // 5 hijos en sector centrado: los extremos quedan a 2 pasos (~0.85 rad)
+        expect(angleGap(pos.get(id)!.angle, parent.angle)).toBeLessThan(1.0);
+      });
+    });
+
+    it('keeps second-level expansions next to their own parent without overlaps', () => {
+      const nodes: RingNode[] = [
+        ...direct(8),
+        ...['x1', 'x2', 'x3'].map((id) => ({ id, weight: 1, level: 2, parentId: '4' })),
+        ...['y1', 'y2', 'y3'].map((id) => ({ id, weight: 1, level: 2, parentId: '5' })),
+        ...['z1', 'z2'].map((id) => ({ id, weight: 1, level: 3, parentId: 'x2' })),
+      ];
+      const pos = ringLayout(nodes, [], packedOpts('large'));
+      ['z1', 'z2'].forEach((id) =>
+        expect(angleGap(pos.get(id)!.angle, pos.get('x2')!.angle)).toBeLessThan(0.8),
+      );
+      const all = [...pos.values()];
+      let min = Infinity;
+      for (let i = 0; i < all.length; i++)
+        for (let j = i + 1; j < all.length; j++)
+          min = Math.min(min, Math.hypot(all[i].x - all[j].x, all[i].y - all[j].y));
+      expect(min).toBeGreaterThanOrEqual(2 * SCALE_CONFIG.large.maxR + 4 - 1e-6);
+    });
+  });
+
   describe('fit to view', () => {
     it('measures nodes by their pinned target position and radius', () => {
       const ext = nodeExtent([

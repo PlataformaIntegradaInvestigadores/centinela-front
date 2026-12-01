@@ -263,7 +263,15 @@ export function ringLayout(
       .map((n) => n.id);
 
   if (opts.packed)
-    return packedRings(direct, expandedNodes, links, weights, spacing, opts, placements);
+    return packedRings(
+      direct,
+      nodes.filter((n) => n.level > 1),
+      links,
+      weights,
+      spacing,
+      opts,
+      placements,
+    );
 
   const rings: string[][] = chunk(direct).map((ids) => orderByNeighbourhood(ids, links, weights));
 
@@ -296,7 +304,7 @@ export function ringLayout(
  */
 function packedRings(
   direct: string[],
-  expandedNodes: () => string[],
+  expanded: RingNode[],
   links: RawLink[],
   weights: Map<string, number>,
   spacing: number,
@@ -306,40 +314,82 @@ function packedRings(
   const gap = opts.ringGap ?? 8;
   let radius = opts.rootR + opts.nodeR + gap;
   let ring = 0;
-  // Cuantos caben sin que la cuerda entre vecinos baje de spacing
+  // Cuantos caben sin que la cuerda entre vecinos baje de spacing. El epsilon evita
+  // que el redondeo deje fuera al ultimo cuando el radio se calculo justo para n.
   const capacity = (r: number) =>
-    spacing >= 2 * r ? 1 : Math.max(1, Math.floor(Math.PI / Math.asin(spacing / (2 * r))));
-
+    spacing >= 2 * r ? 1 : Math.max(1, Math.floor(Math.PI / Math.asin(spacing / (2 * r)) + 1e-9));
   // Radio con el que n circulos caben en un solo anillo
   const radiusFor = (n: number) => (n > 1 ? spacing / (2 * Math.sin(Math.PI / n)) : 0);
-
-  const place = (all: string[], reorder: boolean) => {
-    let rest = all;
-    while (rest.length) {
-      // Si todo lo que queda cabe en un anillo no mas lejos que el siguiente,
-      // se pone junto (anillo algo mas ancho) en vez de dejar sueltos afuera
-      const next = radius + 2 * opts.nodeR + gap;
-      if (rest.length > capacity(radius) && radiusFor(rest.length) <= next) {
-        radius = Math.max(radius, radiusFor(rest.length));
-      }
-      const take = rest.slice(0, capacity(radius));
-      rest = rest.slice(take.length);
-      const ids = reorder ? orderByNeighbourhood(take, links, weights) : take;
-      ids.forEach((id, i) => {
-        const angle = -Math.PI / 2 + (2 * Math.PI * i) / ids.length;
-        placements.set(id, {
-          x: radius * Math.cos(angle),
-          y: radius * Math.sin(angle),
-          angle,
-          ring,
-        });
-      });
-      ring++;
-      radius += 2 * opts.nodeR + gap;
-    }
+  // Separacion angular minima entre vecinos en un anillo de radio r
+  const angularStep = (r: number) => 2 * Math.asin(Math.min(1, spacing / (2 * r))) + 1e-9;
+  const set = (id: string, angle: number) =>
+    placements.set(id, { x: radius * Math.cos(angle), y: radius * Math.sin(angle), angle, ring });
+  const nextRing = () => {
+    ring++;
+    radius += 2 * opts.nodeR + gap;
   };
-  place(direct, true);
-  place(expandedNodes(), false);
+
+  // Coautores directos: anillos llenos repartidos en toda la vuelta
+  let rest = direct;
+  while (rest.length) {
+    // Si todo lo que queda cabe en un anillo no mas lejos que el siguiente,
+    // se pone junto (anillo algo mas ancho) en vez de dejar sueltos afuera
+    const merge =
+      rest.length > capacity(radius) && radiusFor(rest.length) <= radius + 2 * opts.nodeR + gap;
+    if (merge) radius = Math.max(radius, radiusFor(rest.length));
+    const take = merge ? rest : rest.slice(0, capacity(radius));
+    rest = rest.slice(take.length);
+    orderByNeighbourhood(take, links, weights).forEach((id, i, ids) =>
+      set(id, -Math.PI / 2 + (2 * Math.PI * i) / ids.length),
+    );
+    nextRing();
+  }
+
+  // Autores descubiertos al expandir: nivel a nivel (asi su padre ya esta colocado),
+  // cada grupo en un sector centrado en el angulo de su padre, en el anillo siguiente
+  const levels = [...new Set(expanded.map((n) => n.level))].sort((a, b) => a - b);
+  levels.forEach((level) => {
+    const groups = new Map<string, string[]>();
+    expanded
+      .filter((n) => n.level === level)
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .forEach((n) => {
+        const key = n.parentId ?? '';
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key)!.push(n.id);
+      });
+    const parentAngle = (key: string) => placements.get(key)?.angle ?? Math.PI * 1.5;
+    let pending = [...groups.entries()]
+      .map(([parent, ids]) => ({ angle: parentAngle(parent), ids }))
+      .sort((a, b) => a.angle - b.angle);
+
+    while (pending.length) {
+      const step = angularStep(radius);
+      const fit = capacity(radius);
+      const leftover: typeof pending = [];
+      let firstStart: number | null = null;
+      let prevEnd = -Infinity;
+      pending.forEach((group) => {
+        // Un grupo mas grande que el anillo se parte: lo que no cabe sigue afuera
+        let ids = group.ids;
+        if (firstStart === null && ids.length > fit) {
+          leftover.push({ angle: group.angle, ids: ids.slice(fit) });
+          ids = ids.slice(0, fit);
+        }
+        const width = (ids.length - 1) * step;
+        const start = Math.max(group.angle - width / 2, prevEnd + step);
+        if (firstStart !== null && start + width > firstStart + 2 * Math.PI - step + 1e-9) {
+          leftover.push(group);
+          return;
+        }
+        if (firstStart === null) firstStart = start;
+        ids.forEach((id, i) => set(id, start + i * step));
+        prevEnd = start + width;
+      });
+      nextRing();
+      pending = leftover.sort((a, b) => a.angle - b.angle);
+    }
+  });
   return placements;
 }
 

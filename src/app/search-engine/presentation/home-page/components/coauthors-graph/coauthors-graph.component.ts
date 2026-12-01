@@ -330,6 +330,7 @@ export class CoauthorsGraphComponent implements OnInit {
     const visible = selectVisibleLinks(this.allLinks, this.rootId, this.linkMode, cfg.topK, pinned);
     const maxWeight = Math.max(1, ...visible.map(tieWeight));
 
+    const levelOf = new Map(this.d3Nodes.map((n) => [String(n.id), n.level ?? 1]));
     const keys = visible.map(pairKey);
     const sameSet =
       keys.length === this.d3Links.length &&
@@ -342,9 +343,10 @@ export class CoauthorsGraphComponent implements OnInit {
         this.linkCache.set(keys[i], link);
       }
       link.width = 0.75 + 1.25 * (tieWeight(raw) / maxWeight);
-      // Enlaces entre coautores: curvos hacia el central para que no crucen el anillo
-      const touchesRoot = raw.source === this.rootId || raw.target === this.rootId;
-      link.curveVia = touchesRoot ? undefined : this.rootNode;
+      // Solo los enlaces entre coautores directos se curvan hacia el central; los de
+      // un autor expandido con su padre van rectos (estan uno junto al otro)
+      const bothDirect = levelOf.get(raw.source) === 1 && levelOf.get(raw.target) === 1;
+      link.curveVia = bothDirect ? this.rootNode : undefined;
       const touchesPinned = pinned !== null && (raw.source === pinned || raw.target === pinned);
       link.color = touchesPinned ? HIGHLIGHT_COLOR : LINK_COLOR;
       link.opacity = touchesPinned ? 0.9 : pinned ? 0.06 : LINK_OPACITY[this.scale];

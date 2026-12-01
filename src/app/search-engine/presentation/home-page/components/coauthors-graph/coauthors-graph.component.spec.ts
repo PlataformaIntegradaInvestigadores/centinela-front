@@ -700,6 +700,23 @@ describe('CoauthorsGraphComponent', () => {
       expect(r('500')).toBeGreaterThan(r('2'));
     });
 
+    it('draws the link from an expanded author to its parent straight, not through the centre', () => {
+      load(net(5, true));
+      authorServiceSpy.getCoauthorsById.and.returnValue(
+        of({
+          data: {
+            nodes: [makeNode({ scopus_id: '500' })],
+            links: [{ source: '2', target: '500', collabStrength: 1 }],
+          },
+        } as any),
+      );
+      component.expandGraph('2');
+      const toChild = component.d3Links.find(
+        (l: any) => String(l.source) === '500' || String(l.target) === '500',
+      )!;
+      expect(toChild.curveVia).toBeUndefined();
+    });
+
     it('uses readable names that keep surname particles', () => {
       load({
         data: { nodes: [makeNode({ first_name: 'Youszef', last_name: 'da Silva' })], links: [] },
