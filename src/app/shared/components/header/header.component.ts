@@ -210,7 +210,8 @@ export class HeaderComponent implements OnInit {
    */
   getUserType(): string {
     const userType = this.authService.getUserType();
-    return userType === 'company' ? 'Company' : 'Researcher';
+    if (userType === 'company') return 'Company';
+    return 'Researcher';
   }
 
   toggleUserMenu() {

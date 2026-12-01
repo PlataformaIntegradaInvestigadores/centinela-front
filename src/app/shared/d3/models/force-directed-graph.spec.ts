@@ -84,4 +84,60 @@ describe('ForceDirectedGraph', () => {
     const graph = new ForceDirectedGraph(nodes, links, options, forces);
     expect(() => graph.initSimulation({ width: 1000, height: 800 })).not.toThrow();
   });
+
+  describe('force overrides', () => {
+    const nodeA = () => new Node('a', 2, 'A', popover);
+
+    it('uses charge and linkDistance from forces when given', () => {
+      const nodes = makeNodes();
+      const links = makeLinks(nodes);
+      const graph = new ForceDirectedGraph(nodes, links, options, {
+        manyBody: 150,
+        collide: 15,
+        charge: -90,
+        linkDistance: 55,
+      });
+      expect((graph.simulation.force('charge') as any).strength()(nodeA())).toBe(-90);
+      expect((graph.simulation.force('links') as any).distance()(links[0])).toBe(55);
+    });
+
+    it('keeps the legacy charge and distance when no overrides are given', () => {
+      const nodes = makeNodes();
+      const links = makeLinks(nodes);
+      const graph = new ForceDirectedGraph(nodes, links, options, forces);
+      expect((graph.simulation.force('charge') as any).strength()(nodeA())).toBe(-150);
+      const l = links[0];
+      expect((graph.simulation.force('links') as any).distance()(l)).toBe(
+        l.source.r + l.target.r + 80,
+      );
+    });
+
+    it('collide radius uses collidePadding when given', () => {
+      const nodes = makeNodes();
+      const graph = new ForceDirectedGraph(nodes, makeLinks(nodes), options, {
+        ...forces,
+        collidePadding: 2,
+      });
+      const n = nodeA();
+      n.radius = 10;
+      expect((graph.simulation.force('collide') as any).radius()(n)).toBe(12);
+    });
+
+    it('setForces swaps the forces on a live simulation', () => {
+      const nodes = makeNodes();
+      const links = makeLinks(nodes);
+      const graph = new ForceDirectedGraph(nodes, links, options, forces);
+      graph.setForces({ ...forces, charge: -400, linkDistance: 150 });
+      expect((graph.simulation.force('charge') as any).strength()(nodeA())).toBe(-400);
+      expect((graph.simulation.force('links') as any).distance()(links[0])).toBe(150);
+    });
+  });
+
+  it('pins anchored nodes relative to the centre', () => {
+    const nodes = makeNodes();
+    nodes[1].anchor = { x: 10, y: -5 };
+    new ForceDirectedGraph(nodes, makeLinks(nodes), options, forces);
+    expect(nodes[1].fx).toBe(410);
+    expect(nodes[1].fy).toBe(295);
+  });
 });

@@ -189,6 +189,8 @@ describe('AuthInterceptor', () => {
         '/api/search/v1/scopus-integration/',
         '/api/search/v1/information/update/author-information/',
         '/api/search/v1/dashboard/populate',
+        '/api/social/v1/moderation/review-queue/',
+        '/api/social/v1/moderation/review-queue/4/decision/',
       ];
       for (const url of urls) {
         const handler = fakeHandler(of({} as HttpEvent<unknown>));
@@ -203,6 +205,8 @@ describe('AuthInterceptor', () => {
         '/api/search/v1/articles/',
         '/api/search/v1/dashboard/information/get_system_health/',
         '/api/identity/users/',
+        '/api/social/v1/posts/9/report/',
+        '/api/social/v1/comments/9/report/',
       ]) {
         const handler = fakeHandler(of({} as HttpEvent<unknown>));
         interceptor.intercept(new HttpRequest('GET', url), handler).subscribe();

@@ -14,6 +14,7 @@ const SECTIONS: Record<string, string> = {
   fairness: 'Equidad',
   analytics: 'Analítica',
   'update-centinela': 'Actualización',
+  moderation: 'Moderación',
 };
 
 /** Where the admin is, from the URL: panel, section and, inside a review, the file. */

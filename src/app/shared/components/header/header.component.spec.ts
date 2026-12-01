@@ -5,7 +5,6 @@ import { of, throwError } from 'rxjs';
 import { HeaderComponent } from './header.component';
 import { AuthService } from 'src/app/auth/domain/services/auth.service';
 import { AuthModalService } from 'src/app/auth/domain/services/auth-modal.service';
-
 describe('HeaderComponent', () => {
   let component: HeaderComponent;
   let authServiceSpy: jasmine.SpyObj<AuthService>;

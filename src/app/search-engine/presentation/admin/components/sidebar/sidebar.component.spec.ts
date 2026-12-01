@@ -39,6 +39,12 @@ describe('SidebarDashboardComponent', () => {
     expect(component.pending).toBeNull();
   });
 
+  it('shows the moderation queue as an admin section', () => {
+    const link = fixture.nativeElement.querySelector('a[href="/moderation"]');
+    expect(link).withContext('moderation link').not.toBeNull();
+    expect(link.textContent).toContain('Moderación');
+  });
+
   it('logout clears the admin session and goes back to the admin login', () => {
     const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     sessionStorage.setItem('adminToken', 'adm-1');

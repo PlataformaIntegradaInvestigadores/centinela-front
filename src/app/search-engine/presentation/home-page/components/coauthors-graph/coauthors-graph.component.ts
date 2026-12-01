@@ -3,11 +3,38 @@ import { Component, ElementRef, Inject, Input, OnInit, ViewChild } from '@angula
 import { faDownload, faVectorSquare } from '@fortawesome/free-solid-svg-icons';
 import { DOCUMENT } from '@angular/common';
 import { Author, AuthorNode } from '../../../../../shared/interfaces/author.interface';
-import { Node, Link } from '../../../../../shared/d3';
+import { Node, Link, GraphForces } from '../../../../../shared/d3';
 import { AuthorService } from '../../../../domain/services/author.service';
 import * as htmlToImage from 'html-to-image';
 import * as d3 from 'd3';
 import { GraphComponent } from '../../../../../shared/components/visuals/graph/graph.component';
+import {
+  GraphScale,
+  LinkMode,
+  RawLink,
+  SCALE_CONFIG,
+  displayName,
+  fitLabel,
+  fitTransform,
+  nodeExtent,
+  nodeRadius,
+  pairKey,
+  ringLayout,
+  scaleFor,
+  selectVisibleLinks,
+  tieWeight,
+} from './coauthor-graph-layout';
+
+const LINK_COLOR = '#94a3b8';
+const HIGHLIGHT_COLOR = '#2563eb';
+const LINK_OPACITY: Record<GraphScale, number> = { small: 0.6, medium: 0.35, large: 0.2 };
+
+type ApiLink = {
+  source: string | number;
+  target: string | number;
+  collabStrength: number;
+  sharedPubs?: number;
+};
 
 @Component({
   selector: 'app-coauthors-graph',
@@ -22,10 +49,26 @@ export class CoauthorsGraphComponent implements OnInit {
 
   apiNodes: AuthorNode[] = [];
 
-  forces: { manyBody: number; collide: number } = {
+  forces: GraphForces = {
     manyBody: 150,
     collide: 15,
   };
+
+  // Todas las relaciones conocidas (carga inicial + expansiones). d3Links es solo
+  // el subconjunto visible segun linkMode; grados y colaboradores salen de aqui.
+  allLinks: RawLink[] = [];
+  private allLinkKeys = new Set<string>();
+  // Quien trajo a cada autor al expandir: su anillo exterior se alinea con el padre
+  private parentOf = new Map<string, string>();
+  private linkCache = new Map<string, Link>();
+  scale: GraphScale = 'small';
+  linkMode: LinkMode = 'all';
+  userPickedMode = false;
+  readonly linkModes: { value: LinkMode; label: string }[] = [
+    { value: 'direct', label: 'Direct' },
+    { value: 'top', label: 'Strongest' },
+    { value: 'all', label: 'All' },
+  ];
 
   showGraph: boolean = false;
   loading: boolean = false;
@@ -86,6 +129,7 @@ export class CoauthorsGraphComponent implements OnInit {
         }
         this.setupNodes();
         this.setupLinks(coauthors?.data?.links || []);
+        this.applyLayout();
         const rootId = String(this.author.scopus_id);
         this.expandedNodeIds.add(rootId);
         const rootNode = this.d3Nodes.find((node) => String(node.id) === rootId);
@@ -122,7 +166,7 @@ export class CoauthorsGraphComponent implements OnInit {
         new Node(
           nodeId,
           this.apiNodes.length,
-          this.truncarCadena(node.first_name) + ' ' + this.truncarCadena(node.last_name),
+          displayName(node.first_name, node.last_name),
           {
             enablePopover: false,
             title: 'Author',
@@ -143,30 +187,176 @@ export class CoauthorsGraphComponent implements OnInit {
     });
   }
 
-  truncarCadena(texto: string): string {
-    const indiceEspacio = texto.indexOf(' ');
-    const indiceGuion = texto.indexOf('-');
-    if (indiceEspacio !== -1 && indiceGuion !== -1) {
-      return texto.substring(0, Math.min(indiceEspacio, indiceGuion));
-    } else if (indiceEspacio !== -1) {
-      return texto.substring(0, indiceEspacio);
-    } else if (indiceGuion !== -1) {
-      return texto.substring(0, indiceGuion);
-    } else {
-      return texto;
-    }
+  setupLinks(links: ApiLink[]) {
+    links.forEach((link) => this.addRawLink(link));
   }
 
-  setupLinks(
-    links: { source: string | number; target: string | number; collabStrength: number }[],
-  ) {
-    links.forEach((link) => {
-      const sourceId = String(link.source);
-      const targetId = String(link.target);
-      this.d3Nodes[this.getIndexByScopusId(sourceId)].degree++;
-      this.d3Nodes[this.getIndexByScopusId(targetId)].degree++;
-      this.d3Links.push(new Link(sourceId, targetId, link.collabStrength * 5));
+  /** Registra una relacion (sin duplicados en ningun sentido) y suma grado a ambos extremos. */
+  private addRawLink(link: ApiLink): boolean {
+    const sourceId = String(link.source);
+    const targetId = String(link.target);
+    const sourceIndex = this.getIndexByScopusId(sourceId);
+    const targetIndex = this.getIndexByScopusId(targetId);
+    if (sourceIndex === -1 || targetIndex === -1) return false;
+    // Set de pares: con 13k relaciones un .some() por enlace era O(L^2)
+    const key = pairKey({ source: sourceId, target: targetId });
+    if (this.allLinkKeys.has(key)) return false;
+    this.allLinkKeys.add(key);
+    this.d3Nodes[sourceIndex].degree++;
+    this.d3Nodes[targetIndex].degree++;
+    this.allLinks.push({
+      source: sourceId,
+      target: targetId,
+      collabStrength: link.collabStrength,
+      sharedPubs: link.sharedPubs,
     });
+    return true;
+  }
+
+  private get rootId(): string {
+    return String(this.author.scopus_id);
+  }
+
+  private get rootNode(): Node | undefined {
+    return this.d3Nodes.find((n) => String(n.id) === this.rootId);
+  }
+
+  setLinkMode(mode: LinkMode) {
+    this.userPickedMode = true;
+    this.linkMode = mode;
+    this.refreshLinks();
+    this.graphComponent?.refreshView();
+  }
+
+  /** Recalcula escala, radios, etiquetas, enlaces visibles y fuerzas segun el tamano de la red. */
+  applyLayout() {
+    this.scale = scaleFor(this.d3Nodes.length);
+    const cfg = SCALE_CONFIG[this.scale];
+    if (!this.userPickedMode) this.linkMode = cfg.defaultMode;
+
+    const rootId = this.rootId;
+    const rootWeights = new Map<string, number>();
+    this.allLinks.forEach((l) => {
+      if (l.source === rootId) rootWeights.set(l.target, tieWeight(l));
+      else if (l.target === rootId) rootWeights.set(l.source, tieWeight(l));
+    });
+    // Orden de insercion estable e independiente del orden de dibujo de d3Nodes:
+    // pickLabelled desempata por este orden, asi las etiquetas no saltan de nodo
+    // al expandir (coautores directos primero, luego mas conectados, luego id).
+    const ordered = [...this.d3Nodes].sort(
+      (a, b) =>
+        (a.level ?? 1) - (b.level ?? 1) ||
+        b.degree - a.degree ||
+        String(a.id).localeCompare(String(b.id)),
+    );
+    const weights = new Map<string, number>();
+    ordered.forEach((node) => {
+      const id = String(node.id);
+      weights.set(id, id === rootId ? 0 : (rootWeights.get(id) ?? 1));
+    });
+    const maxWeight = Math.max(0, ...weights.values());
+    const baseLabel = this.scale === 'small' ? 13 : 11;
+
+    // Anillos llenos alrededor del central: posiciones calculadas, sin solapes, y
+    // el nombre cabe dentro de cada circulo (ver ringLayout/fitLabel)
+    const placements = ringLayout(
+      this.d3Nodes
+        .filter((n) => String(n.id) !== rootId)
+        .map((n) => ({
+          id: String(n.id),
+          weight: weights.get(String(n.id)) ?? 1,
+          level: n.level ?? 1,
+          parentId: this.parentOf.get(String(n.id)) ?? null,
+        })),
+      this.allLinks,
+      {
+        nodeR: cfg.maxR,
+        rootR: cfg.rootR,
+        labelSize: baseLabel,
+        maxPerRing: Number.MAX_SAFE_INTEGER,
+        packed: true,
+        ringGap: 8,
+      },
+    );
+
+    this.d3Nodes.forEach((node) => {
+      const id = String(node.id);
+      const isRoot = id === rootId;
+      node.radius = isRoot ? cfg.rootR : nodeRadius(weights.get(id) ?? 1, maxWeight, cfg);
+      const fitted = fitLabel(node.label, node.radius, baseLabel + (isRoot ? 2 : 0));
+      node.labelLines = fitted.lines;
+      node.labelSize = fitted.size;
+      node.showLabel = true;
+      node.labelBelow = false;
+      const place = placements.get(id);
+      node.anchor = place ? { x: place.x, y: place.y } : undefined;
+    });
+
+    this.forces = {
+      ...this.forces,
+      charge: cfg.charge,
+      linkDistance: cfg.linkDistance,
+      // hueco extra para que las etiquetas bajo el circulo no se pisen
+      collidePadding: this.scale === 'small' ? 18 : 6,
+    };
+    this.refreshLinks();
+    this.graphComponent?.graph?.setForces?.(this.forces);
+    // Vuelve a fijar fx/fy desde los anchors (initSimulation los aplica)
+    this.graphComponent?.onResize?.();
+    this.graphComponent?.refreshView();
+    this.scheduleFit();
+  }
+
+  private fitTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Encaja el grafo cuando la simulacion ya se ha asentado (tras cargar o expandir). */
+  private scheduleFit() {
+    if (this.fitTimer) clearTimeout(this.fitTimer);
+    this.fitTimer = setTimeout(() => {
+      this.fitTimer = null;
+      this.fitGraphToView(500);
+    }, 900);
+  }
+
+  /**
+   * Sincroniza d3Links (mismo array: la simulacion y <graph> guardan esa referencia).
+   * Reutiliza las instancias de Link por par de autores para que *ngFor no recree
+   * los componentes, y solo reinicia el forceLink si cambia el conjunto visible
+   * (seleccionar un autor en modo 'All' solo cambia estilos).
+   */
+  private refreshLinks() {
+    const cfg = SCALE_CONFIG[this.scale];
+    const pinned = this.selectedNode ? String(this.selectedNode.author.scopus_id) : null;
+    const visible = selectVisibleLinks(this.allLinks, this.rootId, this.linkMode, cfg.topK, pinned);
+    const maxWeight = Math.max(1, ...visible.map(tieWeight));
+
+    const levelOf = new Map(this.d3Nodes.map((n) => [String(n.id), n.level ?? 1]));
+    const keys = visible.map(pairKey);
+    const sameSet =
+      keys.length === this.d3Links.length &&
+      keys.every((k, i) => this.linkCache.get(k) === this.d3Links[i]);
+
+    const next = visible.map((raw, i) => {
+      let link = this.linkCache.get(keys[i]);
+      if (!link) {
+        link = new Link(raw.source, raw.target, raw.collabStrength * 5);
+        this.linkCache.set(keys[i], link);
+      }
+      link.width = 0.75 + 1.25 * (tieWeight(raw) / maxWeight);
+      // Solo los enlaces entre coautores directos se curvan hacia el central; los de
+      // un autor expandido con su padre van rectos (estan uno junto al otro)
+      const bothDirect = levelOf.get(raw.source) === 1 && levelOf.get(raw.target) === 1;
+      link.curveVia = bothDirect ? this.rootNode : undefined;
+      const touchesPinned = pinned !== null && (raw.source === pinned || raw.target === pinned);
+      link.color = touchesPinned ? HIGHLIGHT_COLOR : LINK_COLOR;
+      link.opacity = touchesPinned ? 0.9 : pinned ? 0.06 : LINK_OPACITY[this.scale];
+      return link;
+    });
+    if (sameSet) return;
+
+    this.d3Links.length = 0;
+    this.d3Links.push(...next);
+    this.graphComponent?.graph?.initLinks();
   }
 
   getIndexByScopusId(scopusId: string | number) {
@@ -182,20 +372,17 @@ export class CoauthorsGraphComponent implements OnInit {
     if (!targetNode || !targetApiNode) return;
 
     const collaborators: { id: string; name: string; strength: number }[] = [];
-    this.d3Links.forEach((link) => {
-      const sourceId =
-        typeof link.source === 'object' ? String(link.source.id) : String(link.source);
-      const targetId =
-        typeof link.target === 'object' ? String(link.target.id) : String(link.target);
-      if (sourceId !== idStr && targetId !== idStr) return;
+    // allLinks y no d3Links: el filtro de enlaces visibles no debe ocultar colaboradores
+    this.allLinks.forEach((link) => {
+      if (link.source !== idStr && link.target !== idStr) return;
 
-      const collaboratorId = sourceId === idStr ? targetId : sourceId;
+      const collaboratorId = link.source === idStr ? link.target : link.source;
       const collaborator = this.d3Nodes.find((node) => String(node.id) === collaboratorId);
       if (collaborator) {
         collaborators.push({
           id: collaboratorId,
           name: collaborator.label,
-          strength: Number((link.strokeWidth / 5).toFixed(2)),
+          strength: Number(link.collabStrength.toFixed(2)),
         });
       }
     });
@@ -208,12 +395,14 @@ export class CoauthorsGraphComponent implements OnInit {
       collaborators,
     };
     if (!preserveShowAll) this.showAllCollaborators = false;
+    this.refreshLinks();
     this.graphComponent?.refreshView();
   }
 
   closePanel() {
     this.selectedNode = null;
     this.d3Nodes.forEach((node) => (node.isSelected = false));
+    this.refreshLinks();
     this.graphComponent?.refreshView();
   }
 
@@ -248,12 +437,13 @@ export class CoauthorsGraphComponent implements OnInit {
           if (this.getIndexByScopusId(nodeId) !== -1) return;
 
           addedNodes++;
+          this.parentOf.set(nodeId, id);
           this.apiNodes.push(apiNode);
           this.d3Nodes.push(
             new Node(
               nodeId,
               this.apiNodes.length,
-              `${this.truncarCadena(apiNode.first_name)} ${this.truncarCadena(apiNode.last_name)}`,
+              displayName(apiNode.first_name, apiNode.last_name),
               {
                 enablePopover: false,
                 title: 'Author',
@@ -274,33 +464,8 @@ export class CoauthorsGraphComponent implements OnInit {
         });
 
         this.d3Nodes.forEach((node) => (node.totalNodes = this.apiNodes.length));
-        newLinks.forEach((link) => {
-          const sourceId = String(link.source);
-          const targetId = String(link.target);
-          const sourceIndex = this.getIndexByScopusId(sourceId);
-          const targetIndex = this.getIndexByScopusId(targetId);
-          if (sourceIndex === -1 || targetIndex === -1) return;
-
-          const exists = this.d3Links.some((existingLink) => {
-            const existingSource =
-              typeof existingLink.source === 'object'
-                ? String(existingLink.source.id)
-                : String(existingLink.source);
-            const existingTarget =
-              typeof existingLink.target === 'object'
-                ? String(existingLink.target.id)
-                : String(existingLink.target);
-            return (
-              (existingSource === sourceId && existingTarget === targetId) ||
-              (existingSource === targetId && existingTarget === sourceId)
-            );
-          });
-          if (exists) return;
-
-          this.d3Nodes[sourceIndex].degree++;
-          this.d3Nodes[targetIndex].degree++;
-          this.d3Links.push(new Link(sourceId, targetId, link.collabStrength * 5));
-        });
+        newLinks.forEach((link) => this.addRawLink(link));
+        this.applyLayout();
 
         if (parentNode) {
           parentNode.isExpanded = true;
@@ -368,21 +533,24 @@ export class CoauthorsGraphComponent implements OnInit {
   private fitGraphToView(durationMs: number): void {
     const data = this.getSvgAndZoom();
     if (!data || !data.zoom) return;
-    const container = data.svgEl.querySelector('g.my-border') as SVGGraphicsElement | null;
-    if (!container) return;
-    const bbox = container.getBBox();
-    if (!bbox.width || !bbox.height) return;
+    // Con posiciones fijadas (anillos) la caja sale de los datos: el DOM puede no
+    // haber alcanzado aun las posiciones finales cuando salta el encuadre automatico
+    let ext = nodeExtent(this.d3Nodes);
+    if (!ext) {
+      const container = data.svgEl.querySelector('g.my-border') as SVGGraphicsElement | null;
+      if (!container) return;
+      const bbox = container.getBBox();
+      if (!bbox.width || !bbox.height) return;
+      ext = { minX: bbox.x, minY: bbox.y, maxX: bbox.x + bbox.width, maxY: bbox.y + bbox.height };
+    }
     const vw = data.svgEl.clientWidth || 800;
     const vh = data.svgEl.clientHeight || 600;
     const panelWidth = this.selectedNode ? Math.min(vw * 0.45, 384) : 0;
-    const effectiveWidth = Math.max(300, vw - panelWidth);
-    const scale = Math.min(Math.min(effectiveWidth / bbox.width, vh / bbox.height) * 0.9, 1.5);
-    const tx = effectiveWidth / 2 - scale * (bbox.x + bbox.width / 2);
-    const ty = vh / 2 - scale * (bbox.y + bbox.height / 2);
+    const { k, tx, ty } = fitTransform(ext, vw, vh, panelWidth);
     data.svg
       .transition()
       .duration(durationMs)
-      .call(data.zoom.transform, d3.zoomIdentity.translate(tx, ty).scale(scale));
+      .call(data.zoom.transform, d3.zoomIdentity.translate(tx, ty).scale(k));
   }
 
   // --- Seleccion de zona: arrastrar un rectangulo sobre el grafo y exportar solo ese recorte ---
