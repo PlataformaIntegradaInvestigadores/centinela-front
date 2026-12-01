@@ -2,18 +2,13 @@ import { Component, Input } from '@angular/core';
 
 let nextId = 0;
 
-/** A titled block of the review screens; the heading names the region for assistive tech. */
+/** A titled section of the file; the heading names the region for assistive tech. */
 @Component({
   selector: 'app-review-panel',
-  template: `<section
-    class="rounded-xl border border-gray-200 bg-white p-6"
-    [attr.aria-labelledby]="headingId"
-  >
-    <h2 [id]="headingId" class="text-base font-semibold text-gray-900 [text-wrap:balance]">
-      {{ heading }}
-    </h2>
-    <p *ngIf="description" class="mt-1 max-w-prose text-sm text-gray-600">{{ description }}</p>
-    <div class="mt-4"><ng-content></ng-content></div>
+  template: `<section class="cv-sheet-section" [attr.aria-labelledby]="headingId">
+    <h2 [id]="headingId" class="cv-section-title">{{ heading }}</h2>
+    <p *ngIf="description" class="cv-section-note">{{ description }}</p>
+    <div class="cv-section-body"><ng-content></ng-content></div>
   </section>`,
 })
 export class ReviewPanelComponent {

@@ -3,16 +3,17 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
 /** A failed request: what happened, its trace for support, and how to try again. */
 @Component({
   selector: 'app-review-error',
-  template: `<div class="rounded-lg bg-red-50 p-4 text-sm text-red-800" role="alert">
+  template: `<div class="cv-notice cv-notice-red" role="alert">
     <p>{{ message }}</p>
-    <p *ngIf="traceId" class="mt-1 text-red-700">
-      Traza para soporte: <span translate="no" class="break-all">{{ traceId }}</span>
+    <p *ngIf="traceId" class="cv-id" style="margin-top: 0.25rem; color: inherit">
+      Traza para soporte: <span translate="no">{{ traceId }}</span>
     </p>
     <button
       *ngIf="actionLabel"
       type="button"
+      class="cv-btn cv-btn-quiet"
+      style="margin-top: 0.75rem"
       (click)="action.emit()"
-      class="mt-3 rounded-lg border border-red-300 bg-white px-3 py-1.5 font-medium text-red-800 transition-colors hover:bg-red-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2"
     >
       {{ actionLabel }}
     </button>

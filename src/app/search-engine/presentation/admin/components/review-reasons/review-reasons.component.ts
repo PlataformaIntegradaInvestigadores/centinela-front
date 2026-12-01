@@ -4,10 +4,10 @@ import { reasonLabel } from 'src/app/search-engine/domain/entities/review-rules'
 /** Why the governance held an output: the plain reason first, the policy code beside it. */
 @Component({
   selector: 'app-review-reasons',
-  template: `<ul class="flex flex-col gap-0.5">
+  template: `<ul>
     <li *ngFor="let code of codes">
       {{ label(code) }}
-      <span *ngIf="showCodes" class="text-xs text-gray-500" translate="no">{{ code }}</span>
+      <span *ngIf="showCodes" class="cv-id" translate="no">· {{ code }}</span>
     </li>
   </ul>`,
 })

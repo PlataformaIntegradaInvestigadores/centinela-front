@@ -7,7 +7,11 @@ import {
   GovernanceError,
   ReviewCaseSummary,
 } from 'src/app/search-engine/domain/entities/review.interface';
-import { CASE_TYPE_LABELS, errorMessage } from 'src/app/search-engine/domain/entities/review-rules';
+import {
+  CASE_TYPE_LABELS,
+  errorMessage,
+  timeLeft,
+} from 'src/app/search-engine/domain/entities/review-rules';
 import { ReviewService } from 'src/app/search-engine/domain/services/review.service';
 
 const PAGE_SIZE = 25;
@@ -86,6 +90,15 @@ export class ReviewInboxComponent implements OnInit, OnDestroy {
 
   get statusLabel(): string {
     return (this.statusFilters.find((f) => f.value === this.status) as { label: string }).label;
+  }
+
+  /** Time left on the pending file that expires first, for the line under the title. */
+  get nextDeadline(): string | null {
+    const first = this.cases
+      .filter((c) => c.status === 'pending')
+      .map((c) => c.expires_at)
+      .sort()[0];
+    return first ? timeLeft(first, this.now) : null;
   }
 
   load(cursor: string | null = null): void {

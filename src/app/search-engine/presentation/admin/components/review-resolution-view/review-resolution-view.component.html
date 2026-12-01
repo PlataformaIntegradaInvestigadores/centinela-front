@@ -1,14 +1,28 @@
-<app-review-panel
-  [heading]="outcomeLabels[resolution.outcome]"
-  description="Resolución definitiva: no puede cambiarse."
+<section
+  class="cv-resolution"
+  [style.border-color]="
+    resolution.outcome === 'approve'
+      ? 'var(--cv-green)'
+      : resolution.outcome === 'modify'
+        ? 'var(--cv-amber)'
+        : 'var(--cv-red)'
+  "
+  aria-labelledby="resolution-title"
 >
-  <dl class="flex flex-col gap-3 text-sm">
+  <div class="flex items-start justify-between gap-3">
+    <h2 id="resolution-title" class="cv-section-title">Resolución</h2>
+    <span class="cv-stamp" [ngClass]="'cv-stamp-' + resolution.outcome">{{
+      outcomeLabels[resolution.outcome]
+    }}</span>
+  </div>
+  <p class="cv-section-note">Definitiva: no puede cambiarse.</p>
+  <dl class="flex flex-col gap-3" style="margin-top: 1.25rem; font-size: 0.9375rem">
     <div>
-      <dt class="font-normal text-gray-600">Fecha</dt>
-      <dd class="tabular-nums">{{ resolution.resolved_at | reviewDate }}</dd>
+      <dt class="cv-label">Fecha</dt>
+      <dd class="cv-num">{{ resolution.resolved_at | reviewDate }}</dd>
     </div>
     <div>
-      <dt class="font-normal text-gray-600">Responsable</dt>
+      <dt class="cv-label">Responsable</dt>
       <dd>
         {{
           resolution.supervisor
@@ -18,17 +32,31 @@
       </dd>
     </div>
     <div *ngIf="resolution.proposed_outcome">
-      <dt class="font-normal text-gray-600">Propuesta de la política</dt>
+      <dt class="cv-label">Propuesta de la política</dt>
       <dd>
         {{ outcomeLabels[resolution.proposed_outcome] }}
-        <span *ngIf="resolution.departed_from_plan" class="font-medium text-amber-900">
+        <span
+          *ngIf="resolution.departed_from_plan"
+          style="color: var(--cv-amber); font-weight: 600"
+        >
           · el revisor se apartó de la propuesta</span
         >
       </dd>
     </div>
     <div>
-      <dt class="font-normal text-gray-600">Justificación</dt>
-      <dd class="max-w-prose whitespace-pre-line">{{ resolution.justification ?? '—' }}</dd>
+      <dt class="cv-label">Justificación</dt>
+      <dd class="whitespace-pre-line" style="font-family: var(--cv-serif); font-size: 1rem">
+        {{ resolution.justification ?? '—' }}
+      </dd>
     </div>
   </dl>
-</app-review-panel>
+  <p class="cv-signature">
+    Firma:
+    {{
+      resolution.supervisor
+        ? 'rol ' + resolution.supervisor.identity_id + ' de Centinela'
+        : 'governance-service, por vencimiento'
+    }}
+    · <span class="cv-num">{{ resolution.resolved_at | reviewDate }}</span>
+  </p>
+</section>

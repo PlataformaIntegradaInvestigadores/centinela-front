@@ -7,15 +7,13 @@ import {
 } from 'src/app/search-engine/domain/entities/review-rules';
 
 /**
- * How much time a case has left, or its final state. One vocabulary for the inbox and the case:
- * neutral while there is time, amber under two hours, red once due.
+ * How much time a file has left, or its final state, always in words. As text in the register;
+ * as a rubber stamp on the file itself. Navy while there is time, amber under two hours, red once due.
  */
 @Component({
   selector: 'app-review-deadline',
   template: `<span
-    class="inline-flex items-center gap-1.5 whitespace-nowrap tabular-nums"
-    [ngClass]="tone"
-    ><span class="h-1.5 w-1.5 rounded-full" [ngClass]="dot" aria-hidden="true"></span
+    [ngClass]="variant === 'stamp' ? 'cv-stamp cv-stamp-' + tone : 'cv-deadline is-' + tone"
     >{{ label }}</span
   >`,
 })
@@ -23,6 +21,7 @@ export class ReviewDeadlineComponent {
   @Input({ required: true }) status!: CaseStatus;
   @Input({ required: true }) expiresAt!: string;
   @Input() now = Date.now();
+  @Input() variant: 'text' | 'stamp' = 'text';
 
   get pending(): boolean {
     return this.status === 'pending';
@@ -44,20 +43,14 @@ export class ReviewDeadlineComponent {
     return left === null ? 'Plazo cumplido' : `Vence en ${left}`;
   }
 
+  /** pending | urgent | due, or the final state for a closed file. */
   get tone(): string {
-    if (this.due) {
-      return 'text-red-700 font-medium';
-    }
-    return this.urgent ? 'text-amber-800 font-medium' : 'text-gray-700';
-  }
-
-  get dot(): string {
     if (!this.pending) {
-      return 'bg-gray-400';
+      return this.variant === 'stamp' ? this.status : 'closed';
     }
     if (this.due) {
-      return 'bg-red-600';
+      return 'due';
     }
-    return this.urgent ? 'bg-amber-500' : 'bg-emerald-600';
+    return this.urgent ? 'urgent' : 'pending';
   }
 }

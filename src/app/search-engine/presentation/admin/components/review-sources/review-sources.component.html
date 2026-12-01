@@ -1,29 +1,26 @@
 <app-review-panel
   heading="Fuentes citadas"
-  description="Texto del corpus para cada identificador conservado. Es el registro del buscador, no necesariamente el contexto que recibió el generador."
+  description="Texto del corpus para cada identificador conservado; no necesariamente el contexto que recibió el generador."
 >
-  <p
-    *ngIf="!loading && articleIds.length === 0"
-    class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900"
-  >
+  <p *ngIf="!loading && articleIds.length === 0" class="cv-notice cv-notice-amber">
     El expediente no conserva ninguna fuente con identificador. Ninguna afirmación puede verificarse
     contra el corpus.
   </p>
-  <div *ngIf="loading" class="flex animate-pulse flex-col gap-3" aria-hidden="true">
-    <div class="h-4 w-2/3 rounded bg-gray-200"></div>
-    <div class="h-12 rounded bg-gray-200"></div>
+  <div *ngIf="loading" class="flex flex-col gap-3" aria-hidden="true">
+    <div class="cv-skeleton" style="height: 1rem; width: 70%"></div>
+    <div class="cv-skeleton" style="height: 4rem"></div>
   </div>
   <p *ngIf="loading" class="sr-only" role="status">Cargando fuentes…</p>
-  <ol class="flex flex-col gap-6">
-    <li *ngFor="let source of sources">
-      <p class="text-sm font-medium text-gray-900">
+  <ol>
+    <li *ngFor="let source of sources" class="cv-source" [class.is-missing]="source.missing">
+      <p class="cv-source-title">
         {{ source.title ?? 'Sin título' }}
-        <span class="font-normal text-gray-600" translate="no">· {{ source.articleId }}</span>
+        <span class="cv-id" translate="no">· {{ source.articleId }}</span>
       </p>
-      <p *ngIf="source.missing" class="mt-1 text-sm text-red-700">
+      <p *ngIf="source.missing" class="cv-source-text">
         No está en el corpus: esta fuente no puede verificarse.
       </p>
-      <p *ngIf="!source.missing" class="mt-1 max-w-prose text-sm whitespace-pre-line">
+      <p *ngIf="!source.missing" class="cv-source-text whitespace-pre-line">
         {{ source.abstract ?? 'El registro no tiene resumen.' }}
       </p>
     </li>

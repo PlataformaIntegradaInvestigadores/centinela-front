@@ -88,4 +88,25 @@ Cubren el servicio (rutas, parámetros y traducción de errores), las reglas (ju
 
 ## Diseño
 
-Componentes compartidos del módulo: `app-review-panel` (bloque con título que nombra la región), `app-review-deadline` (plazo o estado final con palabra y color), `app-review-reasons`, `app-review-error` (mensaje, traza y acción) y los pipes `reviewDate` y `reviewNumber` (`Intl`, `es-EC`). Colores de marca `primary_tailwind` y `primary_hover`. Bootstrap define `p-3…p-5`, `mt-3…mt-5` y `gap-3…gap-5` con `!important` y pisa los de Tailwind; el módulo usa el paso 6 cuando necesita uno mayor que 2.
+Dirección «Expediente institucional», elegida por Eddy el 2026-11-30. Cubre la estructura de `/admin` (barra lateral, encabezado y migas de pan) y el módulo de revisión. Las demás páginas del panel heredan la estructura, pero su contenido no cambia.
+
+- **Sistema:** `src/admin-theme.css`, acotado a `.cv-admin`.
+  - Tokens de escritorio (`--cv-desk`), hoja (`--cv-sheet`), tinta y reglas.
+  - El azul de Centinela (`--cv-navy`) solo marca la acción y la selección.
+  - Ámbar, rojo y verde marcan los estados.
+- **Tipografía:**
+  - Source Serif 4 para títulos y para el texto que se revisa (respuestas, fuentes y justificación).
+  - IBM Plex Sans para controles y datos, con cifras tabulares.
+  - Ambas son variables, con licencia OFL y alojadas en `src/assets/fonts/admin/`.
+- **Piezas:**
+  - La bandeja es un libro de registro y el expediente, una hoja sobre el escritorio.
+  - El estado aparece como sello de doble línea.
+  - En Q&A, las fuentes van al margen de la respuesta.
+  - La resolución funciona como bloque de firma.
+- **Especificidad:** `styles.css` impone `* { font-family: Arial }`, Material aplica `.mat-typography h1` y Bootstrap fija el espaciado 3 a 5 con `!important`. Por eso el tema usa clases propias prefijadas con `.cv-admin` en lugar de utilidades de Tailwind.
+- **Componentes compartidos:**
+  - `app-review-panel` (sección de la hoja);
+  - `app-review-deadline` (plazo como texto o como sello);
+  - `app-review-reasons`;
+  - `app-review-error`;
+  - los pipes `reviewDate` y `reviewNumber`.

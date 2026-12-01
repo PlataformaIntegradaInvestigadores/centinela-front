@@ -118,6 +118,27 @@ describe('ReviewInboxComponent', () => {
     expect(component.traceId).toBe('t-1');
   });
 
+  it('states how many files wait and when the first one expires', () => {
+    reviews.listCases.and.returnValue(
+      of({
+        items: [
+          summary({ case_id: 'a', expires_at: '2099-01-02T00:00:00Z' }),
+          summary({ case_id: 'b', expires_at: '2099-01-01T00:00:00Z' }),
+        ],
+        next_cursor: null,
+      }),
+    );
+    fixture.detectChanges();
+    component.now = Date.parse('2098-12-31T22:00:00Z');
+    expect(component.nextDeadline).toBe('2 h 0 min');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('expedientes esperan tu decisión');
+  });
+
+  it('has no next deadline without pending files', () => {
+    expect(component.nextDeadline).toBeNull();
+  });
+
   it('teaches what fills an empty queue', () => {
     reviews.listCases.and.returnValue(of({ items: [], next_cursor: null }));
     fixture.detectChanges();
