@@ -8,7 +8,7 @@ import {
 
 /**
  * How much time a file has left, or its final state, always in words. As text in the register;
- * as a rubber stamp on the file itself. Navy while there is time, amber under two hours, red once due.
+ * as a rubber stamp on the file itself. Ink while there is time, amber under two hours, red once due.
  */
 @Component({
   selector: 'app-review-deadline',
