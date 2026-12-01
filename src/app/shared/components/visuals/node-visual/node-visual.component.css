@@ -16,6 +16,16 @@
   cursor: pointer;
 }
 
+/* Etiqueta bajo el circulo: texto oscuro con halo blanco para leerse sobre las lineas. */
+.node-name-below {
+  fill: #1f2937;
+  font-weight: 500;
+  paint-order: stroke;
+  stroke: #ffffff;
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
 a {
   text-decoration: none !important;
   color: #212529;

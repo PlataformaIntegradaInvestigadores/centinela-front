@@ -50,6 +50,8 @@ import { Node } from '../../../d3';
       triggers="manual"
       #p1="ngbPopover"
       (click)="togglePopover(p1)"
+      (mouseenter)="setHovered(true)"
+      (mouseleave)="setHovered(false)"
       style="cursor: pointer;"
       container="body"
     >
@@ -72,8 +74,19 @@ import { Node } from '../../../d3';
         cy="0"
         [attr.r]="node.r"
       ></svg:circle>
-      <svg:text class="node-name" [attr.font-size]="node.fontSize">
-        {{ node.label ? node.label : node.id }}
+      <svg:text
+        *ngIf="labelVisible"
+        class="node-name"
+        [class.node-name-below]="node.labelBelow"
+        [attr.y]="labelY"
+        [attr.transform]="labelTransform"
+        [attr.text-anchor]="labelAnchor"
+        [attr.font-size]="node.fontSize"
+      >
+        <ng-container *ngIf="labelRows as rows; else singleLine">
+          <svg:tspan *ngFor="let row of rows" x="0" [attr.y]="row.y">{{ row.text }}</svg:tspan>
+        </ng-container>
+        <ng-template #singleLine>{{ node.label ? node.label : node.id }}</ng-template>
       </svg:text>
     </svg:g>
   `,
@@ -83,6 +96,46 @@ export class NodeVisualComponent {
   @Input('nodeVisual') node!: Node;
 
   constructor(private router: Router) {}
+
+  get labelVisible(): boolean {
+    return this.node.showLabel || this.node.isSelected || this.node.hovered;
+  }
+
+  /** Centro vertical de la etiqueta: dentro del circulo, o justo debajo si labelBelow. */
+  get labelY(): number {
+    if (!this.node.labelBelow || this.node.labelAngle !== undefined) return 0;
+    return this.node.r + 4 + (this.node.labelSize ?? 12) * 0.6;
+  }
+
+  /** Renglones del nombre centrados verticalmente en el circulo (interlineado 1.1). */
+  get labelRows(): { text: string; y: number }[] | null {
+    const lines = this.node.labelLines;
+    if (!lines?.length) return null;
+    const lineHeight = (this.node.labelSize ?? 12) * 1.1;
+    return lines.map((text, i) => ({ text, y: (i - (lines.length - 1) / 2) * lineHeight }));
+  }
+
+  /** Etiqueta radial hacia fuera; en la mitad izquierda se gira 180 para no leerla al reves. */
+  get labelTransform(): string | null {
+    const angle = this.node.labelAngle;
+    if (angle === undefined) return null;
+    const deg = Math.round((angle * 180) / Math.PI);
+    const offset = this.node.r + 4;
+    return Math.cos(angle) < 0
+      ? `rotate(${deg + 180}) translate(${-offset},0)`
+      : `rotate(${deg}) translate(${offset},0)`;
+  }
+
+  get labelAnchor(): string | null {
+    const angle = this.node.labelAngle;
+    if (angle === undefined) return null;
+    return Math.cos(angle) < 0 ? 'end' : 'start';
+  }
+
+  // El evento de plantilla ya marca la vista (y sus ancestros OnPush) para revision.
+  setHovered(value: boolean) {
+    this.node.hovered = value;
+  }
 
   togglePopover(popover: NgbPopover) {
     this.node.popover.onSelect?.();
