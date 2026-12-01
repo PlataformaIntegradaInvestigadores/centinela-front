@@ -1,12 +1,6 @@
 <section
   class="cv-resolution"
-  [style.border-color]="
-    resolution.outcome === 'approve'
-      ? 'var(--cv-green)'
-      : resolution.outcome === 'modify'
-        ? 'var(--cv-amber)'
-        : 'var(--cv-red)'
-  "
+  [ngClass]="'is-' + resolution.outcome"
   aria-labelledby="resolution-title"
 >
   <div class="flex items-start justify-between gap-3">

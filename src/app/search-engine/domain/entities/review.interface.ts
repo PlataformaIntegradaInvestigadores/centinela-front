@@ -138,3 +138,38 @@ export function caseTypeOf(reviewCase: ReviewCase): CaseType {
   }
   return reviewCase.rag ? 'rag' : 'qa';
 }
+
+/** governance-service `decision-explanation.v1.md` (761815a): why the policy decided as it did. */
+export type Verdict = 'allow' | 'suspend' | 'deny';
+
+export interface ExplanationRankingRow {
+  rank: number;
+  baseline_rank?: number | null;
+  relevance_norm?: number | null;
+  institution_novelty?: number | null;
+  final_score?: number | null;
+  selection_reason?: string | null;
+}
+
+export interface ExplanationEvidence {
+  pair_count?: number;
+  source_article_ids?: string[];
+  ranking?: ExplanationRankingRow[];
+  cited_positions?: number[];
+  unresolved_positions?: string[];
+  sources?: { position: number; cite_id: string; title?: string | null }[];
+}
+
+export type ScalarMap = Record<string, string | number | boolean | null>;
+
+export interface DecisionExplanation {
+  assessment_id: string;
+  review_case_id: string | null;
+  created_at: string;
+  case_type: CaseType;
+  verdict: Verdict;
+  reason_codes: string[];
+  policy: PolicyRef & { parameters: ScalarMap };
+  applied_parameters: ScalarMap | null;
+  evidence: ExplanationEvidence | null;
+}

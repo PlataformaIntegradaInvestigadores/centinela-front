@@ -63,6 +63,23 @@ describe('ReviewService', () => {
       .flush({ code: 'CASE_NOT_FOUND', trace_id: 't-9' }, { status: 404, statusText: 'NF' });
   });
 
+  it('gets the explanation of a recorded decision with its ID escaped', () => {
+    service.getExplanation('a/1').subscribe((e) => expect(e.assessment_id).toBe('a/1'));
+    http.expectOne('/api/governance/assessments/a%2F1/explanation').flush({ assessment_id: 'a/1' });
+  });
+
+  it('keeps the code of a failed explanation', (done) => {
+    service.getExplanation('a').subscribe({
+      error: (error: GovernanceError) => {
+        expect(error.code).toBe('EXPLANATION_UNAVAILABLE');
+        done();
+      },
+    });
+    http
+      .expectOne('/api/governance/assessments/a/explanation')
+      .flush({ code: 'EXPLANATION_UNAVAILABLE', trace_id: 't' }, { status: 503, statusText: 'U' });
+  });
+
   it('posts a resolution', () => {
     service
       .resolve('c-1', { outcome: 'reject', justification: 'G1' })

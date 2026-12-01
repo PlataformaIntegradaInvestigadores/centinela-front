@@ -264,6 +264,80 @@ function resolve(c, body) {
   return [201, { case_id: c.case_id, ...resolution }];
 }
 
+// decision-explanation v1, derived from the synthetic case; the expired case has lost its evidence.
+function explain(c) {
+  const type = caseType(c);
+  const base = {
+    assessment_id: c.assessment_id,
+    review_case_id: c.case_id,
+    created_at: c.created_at,
+    case_type: type,
+    verdict: 'suspend',
+    reason_codes: c.reason_codes,
+  };
+  if (type === 'qa') {
+    return {
+      ...base,
+      policy: { ...c.policy, parameters: { expected_pairs: 3, allow_complete: false } },
+      applied_parameters: null,
+      evidence:
+        c.case_id === 'qa-0003-vencido'
+          ? null
+          : { pair_count: c.qa_pairs.length, source_article_ids: c.source_article_ids },
+    };
+  }
+  if (type === 'rag') {
+    return {
+      ...base,
+      policy: { ...c.policy, parameters: { allow_complete: false } },
+      applied_parameters: null,
+      evidence: {
+        cited_positions: c.rag.cited_positions,
+        unresolved_positions: c.rag.unresolved_positions,
+        sources: c.rag.blocks.map((b, i) => ({
+          position: i + 1,
+          cite_id: b.cite_id,
+          title: b.title,
+        })),
+      },
+    };
+  }
+  const rerank = c.recommendation.parameters.rerank;
+  return {
+    ...base,
+    policy: {
+      ...c.policy,
+      parameters: {
+        mode: 'prefix',
+        baseline: 'permit_with_notice',
+        max_weight: 0.8,
+        max_per_institution: 3,
+        min_protected_share: 0.2,
+        max_relevance_floor: 0.5,
+        protected_attribute: 'low_visibility',
+        require_rejection_justification: true,
+      },
+    },
+    applied_parameters: {
+      fairness_mode: rerank.mode,
+      lambda_: rerank.lambda_,
+      max_per_institution: rerank.max_per_institution,
+      min_protected_share: rerank.min_protected_share,
+      relevance_floor: rerank.relevance_floor,
+    },
+    evidence: {
+      ranking: c.recommendation.recommendations.map((p) => ({
+        rank: p.rank,
+        baseline_rank: p.rank === 4 ? 9 : p.rank,
+        relevance_norm: p.relevance_norm,
+        institution_novelty: p.institution_novelty,
+        final_score: p.final_score,
+        selection_reason: p.selection_reason,
+      })),
+    },
+  };
+}
+
 createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
   const path = url.pathname;
@@ -277,6 +351,14 @@ createServer(async (req, res) => {
     return found
       ? send(res, 200, { scopus_id: article[1], citations: 0, ...found })
       : send(res, 404, { detail: 'Not found' });
+  }
+  const explanation = path.match(/^\/api\/governance\/assessments\/([^/]+)\/explanation$/);
+  if (req.method === 'GET' && explanation) {
+    const token = req.headers['x-admin-token'];
+    if (!token) return fail(res, 401, 'AUTHENTICATION_REQUIRED');
+    if (token !== TOKEN) return fail(res, 403, 'ADMIN_TOKEN_REJECTED');
+    const c = cases.find((x) => x.assessment_id === decodeURIComponent(explanation[1]));
+    return c ? send(res, 200, explain(c)) : fail(res, 404, 'ASSESSMENT_NOT_FOUND');
   }
   if (!path.startsWith('/api/governance/review-cases')) {
     return send(res, 404, { detail: 'Not Found' });

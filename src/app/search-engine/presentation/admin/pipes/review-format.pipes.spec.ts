@@ -14,6 +14,8 @@ describe('review format pipes', () => {
     expect(number.transform(0.936)).toBe('0,936');
     expect(number.transform(1234.5)).toMatch(/1.?234,5/);
     expect(number.transform('prefix')).toBe('prefix');
+    expect(number.transform(true)).toBe('Sí');
+    expect(number.transform(false)).toBe('No');
     expect(number.transform(undefined)).toBe('—');
     expect(number.transform('')).toBe('—');
   });

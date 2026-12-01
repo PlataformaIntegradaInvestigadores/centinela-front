@@ -65,7 +65,20 @@ Sigue `docs/contracts/rag-ask.v1.md` de `governance-service` (`e53f754`, rama `f
 
 ### Expediente de explicación (P4)
 
-Pendiente del contrato de X3 (AB#263–265), que aún no está publicado en `docs/contracts/`. El panel lo mostrará en el expediente cuando exista.
+Sigue `docs/contracts/decision-explanation.v1.md` de `governance-service` (`761815a`, rama `feature/decision-explanations`). Se consulta en `GET /api/governance/assessments/{assessment_id}/explanation`, con el `assessment_id` del expediente.
+
+La sección «Por qué decidió así la política» cierra la hoja del expediente y muestra:
+
+- el veredicto original;
+- las reglas activadas;
+- la política y sus parámetros, tal como quedaron registrados;
+- los parámetros aplicados, cuando existen;
+- la evidencia que vio la política:
+  - en Q&A, el número de pares y las fuentes del conjunto de la respuesta, sin atribuirlas a cada par;
+  - en el recomendador, el orden de la lista con el rango sin equidad;
+  - en RAG, las citas con bloque y sin bloque, y las fuentes.
+
+Si la evidencia ya se eliminó por retención, la sección lo indica. Los errores `ASSESSMENT_NOT_FOUND` y `EXPLANATION_UNAVAILABLE` se muestran con su traza y la opción de reintentar.
 
 ## Doble de pruebas local
 

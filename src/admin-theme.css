@@ -951,3 +951,29 @@ textarea.cv-field {
   font-size: 0.8125rem;
   color: var(--cv-ink-2);
 }
+
+/* The decision explained: a ruled annex closing the file. */
+.cv-admin .cv-explain {
+  margin-top: 2rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--cv-rule);
+}
+.cv-admin .cv-explain-title {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.cv-admin .cv-text-red {
+  color: var(--cv-red);
+}
+.cv-admin .cv-resolution.is-approve {
+  border-color: var(--cv-green);
+}
+.cv-admin .cv-resolution.is-modify {
+  border-color: var(--cv-amber);
+}
+.cv-admin .cv-resolution.is-reject,
+.cv-admin .cv-resolution.is-expired {
+  border-color: var(--cv-red);
+}

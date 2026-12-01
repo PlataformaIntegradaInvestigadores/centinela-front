@@ -106,6 +106,9 @@ const ERROR_MESSAGES: Record<string, string> = {
     'La corrección debe citar al menos una fuente y todas sus citas deben tener bloque.',
   ADMIN_VERIFIER_UNAVAILABLE: 'El verificador de administrador no responde. Intenta más tarde.',
   SUPERVISION_NOT_CONFIGURED: 'La supervisión no está configurada en el servicio.',
+  ASSESSMENT_NOT_FOUND: 'No existe una decisión registrada con ese identificador.',
+  EXPLANATION_UNAVAILABLE:
+    'El registro de decisiones no está disponible. La explicación no puede mostrarse ahora.',
   CASE_LIST_UNAVAILABLE:
     'El servicio todavía no publica el listado de expedientes. Abre un expediente por su ID.',
   NETWORK_ERROR: 'No hay conexión con el servicio de gobernanza.',
@@ -187,6 +190,20 @@ const METRIC_LABELS: Record<string, string> = {
   min_protected_share: 'Cuota mínima de baja visibilidad',
   relevance_floor: 'Piso de relevancia',
   mode: 'Modo de reordenamiento',
+  expected_pairs: 'Pares esperados',
+  allow_complete: 'Permite entregar salidas completas sin revisión',
+  baseline: 'Trato de la lista base',
+  max_weight: 'Peso máximo de la relevancia (λ)',
+  max_relevance_floor: 'Piso de relevancia máximo',
+  protected_attribute: 'Atributo protegido',
+  require_rejection_justification: 'Exige justificar el rechazo',
+  fairness_mode: 'Modo de equidad aplicado',
+};
+
+export const VERDICT_LABELS: Record<string, string> = {
+  allow: 'Permitir',
+  suspend: 'Retener para revisión humana',
+  deny: 'Denegar',
 };
 
 export function metricLabel(key: string): string {

@@ -3,6 +3,7 @@ import { Injectable } from '@angular/core';
 import { Observable, catchError, throwError } from 'rxjs';
 import { environment } from 'src/environments/environment';
 import {
+  DecisionExplanation,
   GovernanceError,
   ResolutionRequest,
   ResolutionResponse,
@@ -44,6 +45,15 @@ export class ReviewService {
   getCase(caseId: string): Observable<ReviewCase> {
     return this.http
       .get<ReviewCase>(`${this.root}/${encodeURIComponent(caseId)}`)
+      .pipe(catchError((error) => throwError(() => toGovernanceError(error))));
+  }
+
+  /** decision-explanation v1: the policy snapshot, reasons and evidence recorded with the decision. */
+  getExplanation(assessmentId: string): Observable<DecisionExplanation> {
+    return this.http
+      .get<DecisionExplanation>(
+        `${environment.apiGovernance}/assessments/${encodeURIComponent(assessmentId)}/explanation`,
+      )
       .pipe(catchError((error) => throwError(() => toGovernanceError(error))));
   }
 

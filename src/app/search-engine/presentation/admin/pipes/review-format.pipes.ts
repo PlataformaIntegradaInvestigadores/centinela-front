@@ -20,6 +20,9 @@ export class ReviewNumberPipe implements PipeTransform {
     if (value === null || value === undefined || value === '') {
       return '—';
     }
+    if (typeof value === 'boolean') {
+      return value ? 'Sí' : 'No';
+    }
     return typeof value === 'number' ? numberFormat.format(value) : String(value);
   }
 }

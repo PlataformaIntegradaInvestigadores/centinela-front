@@ -31,6 +31,7 @@ import { ReviewPanelComponent } from './components/review-panel/review-panel.com
 import { ReviewReasonsComponent } from './components/review-reasons/review-reasons.component';
 import { ReviewErrorComponent } from './components/review-error/review-error.component';
 import { ReviewDatePipe, ReviewNumberPipe } from './pipes/review-format.pipes';
+import { ReviewExplanationComponent } from './components/review-explanation/review-explanation.component';
 
 @NgModule({
   imports: [
@@ -70,6 +71,7 @@ import { ReviewDatePipe, ReviewNumberPipe } from './pipes/review-format.pipes';
     ReviewPanelComponent,
     ReviewReasonsComponent,
     ReviewErrorComponent,
+    ReviewExplanationComponent,
     ReviewDatePipe,
     ReviewNumberPipe,
   ],
