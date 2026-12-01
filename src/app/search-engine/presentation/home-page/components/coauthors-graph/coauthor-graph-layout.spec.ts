@@ -3,7 +3,10 @@ import {
   SCALE_CONFIG,
   displayName,
   nodeRadius,
+  orderByNeighbourhood,
   pickLabelled,
+  ringLayout,
+  RingNode,
   scaleFor,
   selectVisibleLinks,
   tieWeight,
@@ -129,6 +132,81 @@ describe('coauthor-graph-layout', () => {
 
     it('works without a first name', () => {
       expect(displayName('', 'Ron')).toBe('Ron');
+    });
+  });
+
+  describe('orderByNeighbourhood', () => {
+    it('walks a chain breadth-first from the first id', () => {
+      const links = [link('a', 'b'), link('b', 'c'), link('c', 'd')];
+      const w = new Map([
+        ['a', 1],
+        ['b', 1],
+        ['c', 1],
+        ['d', 1],
+      ]);
+      expect(orderByNeighbourhood(['a', 'c', 'b', 'd'], links, w)).toEqual(['a', 'b', 'c', 'd']);
+    });
+
+    it('appends disconnected authors in input order', () => {
+      const w = new Map([
+        ['a', 1],
+        ['b', 1],
+        ['z', 1],
+      ]);
+      expect(orderByNeighbourhood(['a', 'z', 'b'], [link('a', 'b')], w)).toEqual(['a', 'b', 'z']);
+    });
+  });
+
+  describe('ringLayout', () => {
+    const opts = { nodeR: 8, rootR: 24, labelSize: 11, maxPerRing: 180 };
+    const coauthors = (n: number): RingNode[] =>
+      Array.from({ length: n }, (_, i) => ({ id: String(i + 2), weight: 1, level: 1 }));
+    const dist = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+      Math.hypot(a.x - b.x, a.y - b.y);
+
+    it('puts a small network on one ring starting at the top', () => {
+      const pos = ringLayout(coauthors(4), [], opts);
+      const angles = ['2', '3', '4', '5'].map((id) => pos.get(id)!.angle);
+      expect(angles[0]).toBeCloseTo(-Math.PI / 2, 5);
+      expect(angles[1]).toBeCloseTo(0, 5);
+      expect(angles[2]).toBeCloseTo(Math.PI / 2, 5);
+      expect(angles[3]).toBeCloseTo(Math.PI, 5);
+      expect([...pos.values()].every((p) => p.ring === 0)).toBeTrue();
+      expect(Math.hypot(pos.get('2')!.x, pos.get('2')!.y)).toBeGreaterThanOrEqual(24 + 8 + 40);
+    });
+
+    it('never overlaps nodes in a 123-author network', () => {
+      const pos = [...ringLayout(coauthors(123), [], opts).values()];
+      let min = Infinity;
+      for (let i = 0; i < pos.length; i++)
+        for (let j = i + 1; j < pos.length; j++) min = Math.min(min, dist(pos[i], pos[j]));
+      expect(min).toBeGreaterThanOrEqual(2 * 8 + 4 - 1e-6);
+    });
+
+    it('splits big networks into rings with room for labels between them', () => {
+      const nodes = coauthors(300);
+      nodes[299].weight = 9;
+      const pos = ringLayout(nodes, [], opts);
+      const rings = [...pos.values()].map((p) => p.ring);
+      expect(rings.filter((r) => r === 0).length).toBe(180);
+      expect(rings.filter((r) => r === 1).length).toBe(120);
+      expect(pos.get(nodes[299].id)!.ring).toBe(0);
+      const r0 = Math.hypot(pos.get(nodes[299].id)!.x, pos.get(nodes[299].id)!.y);
+      const outer = [...pos.values()].find((p) => p.ring === 1)!;
+      expect(Math.hypot(outer.x, outer.y) - r0).toBeGreaterThanOrEqual(2 * 8 + 130 - 1e-6);
+    });
+
+    it('places expanded (level 2) authors on an outer ring ordered by parent angle', () => {
+      const nodes: RingNode[] = [
+        ...coauthors(4),
+        { id: 'x', weight: 1, level: 2, parentId: '4' },
+        { id: 'y', weight: 1, level: 2, parentId: '2' },
+      ];
+      const pos = ringLayout(nodes, [], opts);
+      expect(pos.get('x')!.ring).toBe(1);
+      expect(pos.get('y')!.ring).toBe(1);
+      // padre '2' esta arriba (-pi/2) y '4' abajo (pi/2): 'y' va antes que 'x'
+      expect(pos.get('y')!.angle).toBeLessThan(pos.get('x')!.angle);
     });
   });
 });
