@@ -74,7 +74,13 @@ import { Node } from '../../../d3';
         cy="0"
         [attr.r]="node.r"
       ></svg:circle>
-      <svg:text *ngIf="labelVisible" class="node-name" [attr.font-size]="node.fontSize">
+      <svg:text
+        *ngIf="labelVisible"
+        class="node-name"
+        [class.node-name-below]="node.labelBelow"
+        [attr.y]="labelY"
+        [attr.font-size]="node.fontSize"
+      >
         {{ node.label ? node.label : node.id }}
       </svg:text>
     </svg:g>
@@ -88,6 +94,12 @@ export class NodeVisualComponent {
 
   get labelVisible(): boolean {
     return this.node.showLabel || this.node.isSelected || this.node.hovered;
+  }
+
+  /** Centro vertical de la etiqueta: dentro del circulo, o justo debajo si labelBelow. */
+  get labelY(): number {
+    if (!this.node.labelBelow) return 0;
+    return this.node.r + 4 + (this.node.labelSize ?? 12) * 0.6;
   }
 
   // El evento de plantilla ya marca la vista (y sus ancestros OnPush) para revision.

@@ -596,9 +596,35 @@ describe('CoauthorsGraphComponent', () => {
       expect(touching.every((l) => l.color === '#2563eb')).toBeTrue();
     });
 
+    it('draws labelled nodes last so other circles do not cover their names', () => {
+      load(net(100, true));
+      const tail = component.d3Nodes.slice(-16);
+      expect(tail.every((n) => n.showLabel)).toBeTrue();
+    });
+
     it('uses readable names that keep surname particles', () => {
       load({ data: { nodes: [makeNode({ first_name: 'Youszef', last_name: 'da Silva' })], links: [] } });
       expect(component.d3Nodes.find((n) => String(n.id) === '2')?.label).toBe('Youszef da Silva');
+    });
+  });
+
+  describe('readability helpers', () => {
+    it('draws every label below its circle, including the central author', () => {
+      component.ngOnInit();
+      expect(component.d3Nodes.every((n) => n.labelBelow)).toBeTrue();
+    });
+
+    it('fits the graph to the view shortly after the layout changes', () => {
+      jasmine.clock().install();
+      try {
+        const fit = spyOn(component as any, 'fitGraphToView');
+        component.ngOnInit();
+        expect(fit).not.toHaveBeenCalled();
+        jasmine.clock().tick(1000);
+        expect(fit).toHaveBeenCalledTimes(1);
+      } finally {
+        jasmine.clock().uninstall();
+      }
     });
   });
 });

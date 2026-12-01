@@ -26,6 +26,8 @@ export class Node implements d3.SimulationNodeDatum {
   radius?: number;
   labelSize?: number;
   showLabel = true;
+  // Con nodos pequenos el nombre no cabe dentro del circulo: se dibuja debajo.
+  labelBelow = false;
   hovered = false;
   popover: PopoverNode;
 

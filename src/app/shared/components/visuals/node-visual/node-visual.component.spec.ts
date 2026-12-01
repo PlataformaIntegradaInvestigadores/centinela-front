@@ -116,4 +116,16 @@ describe('NodeVisualComponent', () => {
       expect(component.node.hovered).toBeTrue();
     });
   });
+
+  describe('labelY', () => {
+    it('centres the label inside the circle by default', () => {
+      component.node = { labelBelow: false, r: 10, labelSize: 11 } as any;
+      expect(component.labelY).toBe(0);
+    });
+
+    it('places the label just under the circle when labelBelow is set', () => {
+      component.node = { labelBelow: true, r: 10, labelSize: 11 } as any;
+      expect(component.labelY).toBeCloseTo(20.6, 5);
+    });
+  });
 });

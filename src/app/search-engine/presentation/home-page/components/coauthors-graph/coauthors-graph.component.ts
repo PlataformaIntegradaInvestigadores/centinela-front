@@ -247,17 +247,36 @@ export class CoauthorsGraphComponent implements OnInit {
       node.radius = isRoot ? cfg.rootR : nodeRadius(weights.get(id) ?? 1, maxWeight, cfg);
       node.labelSize = baseLabel + (isRoot ? 2 : 0);
       node.showLabel = labelled.has(id);
+      // Debajo del circulo: dentro no cabe un nombre completo ni siquiera en el central
+      node.labelBelow = true;
     });
+    // En SVG manda el orden del DOM: los nodos con etiqueta van al final para que
+    // ningun circulo tape su nombre. sort es estable y se hace en el mismo array
+    // (la simulacion guarda la referencia).
+    this.d3Nodes.sort((a, b) => Number(a.showLabel) - Number(b.showLabel));
 
     this.forces = {
       ...this.forces,
       charge: cfg.charge,
       linkDistance: cfg.linkDistance,
-      collidePadding: 2,
+      // hueco extra para que las etiquetas bajo el circulo no se pisen
+      collidePadding: this.scale === 'small' ? 18 : 6,
     };
     this.refreshLinks();
     this.graphComponent?.graph?.setForces?.(this.forces);
     this.graphComponent?.refreshView();
+    this.scheduleFit();
+  }
+
+  private fitTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Encaja el grafo cuando la simulacion ya se ha asentado (tras cargar o expandir). */
+  private scheduleFit() {
+    if (this.fitTimer) clearTimeout(this.fitTimer);
+    this.fitTimer = setTimeout(() => {
+      this.fitTimer = null;
+      this.fitGraphToView(500);
+    }, 900);
   }
 
   /** Reconstruye d3Links en el mismo array: la simulacion y <graph> guardan esa referencia. */
