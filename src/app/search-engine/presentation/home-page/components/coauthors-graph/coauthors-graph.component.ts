@@ -3,11 +3,34 @@ import { Component, ElementRef, Inject, Input, OnInit, ViewChild } from '@angula
 import { faDownload, faVectorSquare } from '@fortawesome/free-solid-svg-icons';
 import { DOCUMENT } from '@angular/common';
 import { Author, AuthorNode } from '../../../../../shared/interfaces/author.interface';
-import { Node, Link } from '../../../../../shared/d3';
+import { Node, Link, GraphForces } from '../../../../../shared/d3';
 import { AuthorService } from '../../../../domain/services/author.service';
 import * as htmlToImage from 'html-to-image';
 import * as d3 from 'd3';
 import { GraphComponent } from '../../../../../shared/components/visuals/graph/graph.component';
+import {
+  GraphScale,
+  LinkMode,
+  RawLink,
+  SCALE_CONFIG,
+  displayName,
+  nodeRadius,
+  pickLabelled,
+  scaleFor,
+  selectVisibleLinks,
+  tieWeight,
+} from './coauthor-graph-layout';
+
+const LINK_COLOR = '#94a3b8';
+const HIGHLIGHT_COLOR = '#2563eb';
+const LINK_OPACITY: Record<GraphScale, number> = { small: 0.6, medium: 0.35, large: 0.2 };
+
+type ApiLink = {
+  source: string | number;
+  target: string | number;
+  collabStrength: number;
+  sharedPubs?: number;
+};
 
 @Component({
   selector: 'app-coauthors-graph',
@@ -22,10 +45,22 @@ export class CoauthorsGraphComponent implements OnInit {
 
   apiNodes: AuthorNode[] = [];
 
-  forces: { manyBody: number; collide: number } = {
+  forces: GraphForces = {
     manyBody: 150,
     collide: 15,
   };
+
+  // Todas las relaciones conocidas (carga inicial + expansiones). d3Links es solo
+  // el subconjunto visible segun linkMode; grados y colaboradores salen de aqui.
+  allLinks: RawLink[] = [];
+  scale: GraphScale = 'small';
+  linkMode: LinkMode = 'all';
+  userPickedMode = false;
+  readonly linkModes: { value: LinkMode; label: string }[] = [
+    { value: 'direct', label: 'Direct' },
+    { value: 'top', label: 'Strongest' },
+    { value: 'all', label: 'All' },
+  ];
 
   showGraph: boolean = false;
   loading: boolean = false;
@@ -86,6 +121,7 @@ export class CoauthorsGraphComponent implements OnInit {
         }
         this.setupNodes();
         this.setupLinks(coauthors?.data?.links || []);
+        this.applyLayout();
         const rootId = String(this.author.scopus_id);
         this.expandedNodeIds.add(rootId);
         const rootNode = this.d3Nodes.find((node) => String(node.id) === rootId);
@@ -122,7 +158,7 @@ export class CoauthorsGraphComponent implements OnInit {
         new Node(
           nodeId,
           this.apiNodes.length,
-          this.truncarCadena(node.first_name) + ' ' + this.truncarCadena(node.last_name),
+          displayName(node.first_name, node.last_name),
           {
             enablePopover: false,
             title: 'Author',
@@ -143,30 +179,104 @@ export class CoauthorsGraphComponent implements OnInit {
     });
   }
 
-  truncarCadena(texto: string): string {
-    const indiceEspacio = texto.indexOf(' ');
-    const indiceGuion = texto.indexOf('-');
-    if (indiceEspacio !== -1 && indiceGuion !== -1) {
-      return texto.substring(0, Math.min(indiceEspacio, indiceGuion));
-    } else if (indiceEspacio !== -1) {
-      return texto.substring(0, indiceEspacio);
-    } else if (indiceGuion !== -1) {
-      return texto.substring(0, indiceGuion);
-    } else {
-      return texto;
-    }
+  setupLinks(links: ApiLink[]) {
+    links.forEach((link) => this.addRawLink(link));
   }
 
-  setupLinks(
-    links: { source: string | number; target: string | number; collabStrength: number }[],
-  ) {
-    links.forEach((link) => {
-      const sourceId = String(link.source);
-      const targetId = String(link.target);
-      this.d3Nodes[this.getIndexByScopusId(sourceId)].degree++;
-      this.d3Nodes[this.getIndexByScopusId(targetId)].degree++;
-      this.d3Links.push(new Link(sourceId, targetId, link.collabStrength * 5));
+  /** Registra una relacion (sin duplicados en ningun sentido) y suma grado a ambos extremos. */
+  private addRawLink(link: ApiLink): boolean {
+    const sourceId = String(link.source);
+    const targetId = String(link.target);
+    const sourceIndex = this.getIndexByScopusId(sourceId);
+    const targetIndex = this.getIndexByScopusId(targetId);
+    if (sourceIndex === -1 || targetIndex === -1) return false;
+    const exists = this.allLinks.some(
+      (l) =>
+        (l.source === sourceId && l.target === targetId) ||
+        (l.source === targetId && l.target === sourceId),
+    );
+    if (exists) return false;
+    this.d3Nodes[sourceIndex].degree++;
+    this.d3Nodes[targetIndex].degree++;
+    this.allLinks.push({
+      source: sourceId,
+      target: targetId,
+      collabStrength: link.collabStrength,
+      sharedPubs: link.sharedPubs,
     });
+    return true;
+  }
+
+  private get rootId(): string {
+    return String(this.author.scopus_id);
+  }
+
+  setLinkMode(mode: LinkMode) {
+    this.userPickedMode = true;
+    this.linkMode = mode;
+    this.refreshLinks();
+    this.graphComponent?.refreshView();
+  }
+
+  /** Recalcula escala, radios, etiquetas, enlaces visibles y fuerzas segun el tamano de la red. */
+  applyLayout() {
+    this.scale = scaleFor(this.d3Nodes.length);
+    const cfg = SCALE_CONFIG[this.scale];
+    if (!this.userPickedMode) this.linkMode = cfg.defaultMode;
+
+    const rootId = this.rootId;
+    const weights = new Map<string, number>();
+    this.d3Nodes.forEach((node) => {
+      const id = String(node.id);
+      if (id === rootId) {
+        weights.set(id, 0);
+        return;
+      }
+      const rootLink = this.allLinks.find(
+        (l) => (l.source === rootId && l.target === id) || (l.target === rootId && l.source === id),
+      );
+      weights.set(id, rootLink ? tieWeight(rootLink) : 1);
+    });
+    const maxWeight = Math.max(0, ...weights.values());
+    const labelled = pickLabelled(weights, rootId, cfg.labelLimit);
+    const baseLabel = this.scale === 'small' ? 13 : 11;
+
+    this.d3Nodes.forEach((node) => {
+      const id = String(node.id);
+      const isRoot = id === rootId;
+      node.radius = isRoot ? cfg.rootR : nodeRadius(weights.get(id) ?? 1, maxWeight, cfg);
+      node.labelSize = baseLabel + (isRoot ? 2 : 0);
+      node.showLabel = labelled.has(id);
+    });
+
+    this.forces = {
+      ...this.forces,
+      charge: cfg.charge,
+      linkDistance: cfg.linkDistance,
+      collidePadding: 2,
+    };
+    this.refreshLinks();
+    this.graphComponent?.graph?.setForces?.(this.forces);
+    this.graphComponent?.refreshView();
+  }
+
+  /** Reconstruye d3Links en el mismo array: la simulacion y <graph> guardan esa referencia. */
+  private refreshLinks() {
+    const cfg = SCALE_CONFIG[this.scale];
+    const pinned = this.selectedNode ? String(this.selectedNode.author.scopus_id) : null;
+    const visible = selectVisibleLinks(this.allLinks, this.rootId, this.linkMode, cfg.topK, pinned);
+    const maxWeight = Math.max(1, ...visible.map(tieWeight));
+
+    this.d3Links.length = 0;
+    visible.forEach((raw) => {
+      const link = new Link(raw.source, raw.target, raw.collabStrength * 5);
+      link.width = 0.75 + 1.25 * (tieWeight(raw) / maxWeight);
+      const touchesPinned = pinned !== null && (raw.source === pinned || raw.target === pinned);
+      link.color = touchesPinned ? HIGHLIGHT_COLOR : LINK_COLOR;
+      link.opacity = touchesPinned ? 0.9 : pinned ? 0.06 : LINK_OPACITY[this.scale];
+      this.d3Links.push(link);
+    });
+    this.graphComponent?.graph?.initLinks();
   }
 
   getIndexByScopusId(scopusId: string | number) {
@@ -182,20 +292,17 @@ export class CoauthorsGraphComponent implements OnInit {
     if (!targetNode || !targetApiNode) return;
 
     const collaborators: { id: string; name: string; strength: number }[] = [];
-    this.d3Links.forEach((link) => {
-      const sourceId =
-        typeof link.source === 'object' ? String(link.source.id) : String(link.source);
-      const targetId =
-        typeof link.target === 'object' ? String(link.target.id) : String(link.target);
-      if (sourceId !== idStr && targetId !== idStr) return;
+    // allLinks y no d3Links: el filtro de enlaces visibles no debe ocultar colaboradores
+    this.allLinks.forEach((link) => {
+      if (link.source !== idStr && link.target !== idStr) return;
 
-      const collaboratorId = sourceId === idStr ? targetId : sourceId;
+      const collaboratorId = link.source === idStr ? link.target : link.source;
       const collaborator = this.d3Nodes.find((node) => String(node.id) === collaboratorId);
       if (collaborator) {
         collaborators.push({
           id: collaboratorId,
           name: collaborator.label,
-          strength: Number((link.strokeWidth / 5).toFixed(2)),
+          strength: Number(link.collabStrength.toFixed(2)),
         });
       }
     });
@@ -208,12 +315,14 @@ export class CoauthorsGraphComponent implements OnInit {
       collaborators,
     };
     if (!preserveShowAll) this.showAllCollaborators = false;
+    this.refreshLinks();
     this.graphComponent?.refreshView();
   }
 
   closePanel() {
     this.selectedNode = null;
     this.d3Nodes.forEach((node) => (node.isSelected = false));
+    this.refreshLinks();
     this.graphComponent?.refreshView();
   }
 
@@ -253,7 +362,7 @@ export class CoauthorsGraphComponent implements OnInit {
             new Node(
               nodeId,
               this.apiNodes.length,
-              `${this.truncarCadena(apiNode.first_name)} ${this.truncarCadena(apiNode.last_name)}`,
+              displayName(apiNode.first_name, apiNode.last_name),
               {
                 enablePopover: false,
                 title: 'Author',
@@ -274,33 +383,8 @@ export class CoauthorsGraphComponent implements OnInit {
         });
 
         this.d3Nodes.forEach((node) => (node.totalNodes = this.apiNodes.length));
-        newLinks.forEach((link) => {
-          const sourceId = String(link.source);
-          const targetId = String(link.target);
-          const sourceIndex = this.getIndexByScopusId(sourceId);
-          const targetIndex = this.getIndexByScopusId(targetId);
-          if (sourceIndex === -1 || targetIndex === -1) return;
-
-          const exists = this.d3Links.some((existingLink) => {
-            const existingSource =
-              typeof existingLink.source === 'object'
-                ? String(existingLink.source.id)
-                : String(existingLink.source);
-            const existingTarget =
-              typeof existingLink.target === 'object'
-                ? String(existingLink.target.id)
-                : String(existingLink.target);
-            return (
-              (existingSource === sourceId && existingTarget === targetId) ||
-              (existingSource === targetId && existingTarget === sourceId)
-            );
-          });
-          if (exists) return;
-
-          this.d3Nodes[sourceIndex].degree++;
-          this.d3Nodes[targetIndex].degree++;
-          this.d3Links.push(new Link(sourceId, targetId, link.collabStrength * 5));
-        });
+        newLinks.forEach((link) => this.addRawLink(link));
+        this.applyLayout();
 
         if (parentNode) {
           parentNode.isExpanded = true;

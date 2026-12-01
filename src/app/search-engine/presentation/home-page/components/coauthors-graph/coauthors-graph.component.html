@@ -24,9 +24,36 @@
         </div>
         <div class="flex items-center gap-2">
           <span class="font-bold text-gray-900">Relations:</span>
-          <span class="bg-gray-100 px-3 py-1 rounded-full text-sm font-semibold">{{
-            d3Links.length
-          }}</span>
+          <span class="bg-gray-100 px-3 py-1 rounded-full text-sm font-semibold"
+            >{{ d3Links.length
+            }}<ng-container *ngIf="d3Links.length !== allLinks.length">
+              of {{ allLinks.length }}</ng-container
+            ></span
+          >
+        </div>
+        <div
+          *ngIf="scale !== 'small'"
+          class="flex items-center gap-2"
+          role="group"
+          aria-label="Relations shown in the graph"
+        >
+          <span class="font-bold text-gray-900">Show:</span>
+          <div class="inline-flex rounded-lg border border-gray-300 overflow-hidden text-sm">
+            <button
+              type="button"
+              *ngFor="let mode of linkModes"
+              (click)="setLinkMode(mode.value)"
+              [attr.aria-pressed]="linkMode === mode.value"
+              class="px-3 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
+              [ngClass]="
+                linkMode === mode.value
+                  ? 'bg-gray-900 text-white'
+                  : 'bg-white text-gray-700 hover:bg-gray-50'
+              "
+            >
+              {{ mode.label }}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -373,7 +400,13 @@
         </button>
       </div>
 
-      <graph #graphRef [nodes]="d3Nodes" [links]="d3Links" [forces]="forces"></graph>
+      <graph
+        #graphRef
+        [nodes]="d3Nodes"
+        [links]="d3Links"
+        [forces]="forces"
+        [fitContainer]="true"
+      ></graph>
     </div>
   </div>
 </div>

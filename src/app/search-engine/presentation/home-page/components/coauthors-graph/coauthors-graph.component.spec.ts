@@ -154,25 +154,6 @@ describe('CoauthorsGraphComponent', () => {
     });
   });
 
-  describe('truncarCadena', () => {
-    it('truncates at whichever separator (space or dash) comes first when both exist', () => {
-      expect(component.truncarCadena('Ana-Maria Perez')).toBe('Ana');
-      expect(component.truncarCadena('Jean Paul-Marc')).toBe('Jean');
-    });
-
-    it('truncates at a space when no dash exists', () => {
-      expect(component.truncarCadena('Ana Maria Perez')).toBe('Ana');
-    });
-
-    it('truncates at a dash when no space exists', () => {
-      expect(component.truncarCadena('Jean-Paul-Marc')).toBe('Jean');
-    });
-
-    it('returns the text unchanged with neither separator', () => {
-      expect(component.truncarCadena('Ana')).toBe('Ana');
-    });
-  });
-
   it('getIndexByScopusId finds a matching node index', () => {
     component.ngOnInit();
     // apiNodes order is [coauthor '2' from the API, synthetic root '1' pushed last], so
@@ -228,19 +209,14 @@ describe('CoauthorsGraphComponent', () => {
       expect(component.showAllCollaborators).toBeTrue();
     });
 
-    it('reads source/target from resolved d3 simulation objects (not just raw ids)', () => {
-      // After d3's force simulation runs, link.source/target become node object references
-      // instead of raw string ids — exercise that branch explicitly.
-      const link = component.d3Links[0];
-      (link as any).source = { id: '1' };
-      (link as any).target = { id: '2' };
-      component.selectNode('1');
-      expect(component.selectedNode?.collaborators.length).toBe(1);
-      expect(component.selectedNode?.collaborators[0].id).toBe('2');
+    it('lists collaborators whose links are hidden by the link filter', () => {
+      component.setLinkMode('direct');
+      component.selectNode('2');
+      expect(component.selectedNode?.collaborators.map((c) => c.id)).toEqual(['1']);
     });
 
     it('skips a link whose collaborator node cannot be found', () => {
-      component.d3Links.push({ source: '1', target: 'ghost', strokeWidth: 5 } as any);
+      component.allLinks.push({ source: '1', target: 'ghost', collabStrength: 1 });
       component.selectNode('1');
       expect(component.selectedNode?.collaborators.length).toBe(1); // only the real link '1'-'2'
     });
@@ -538,6 +514,91 @@ describe('CoauthorsGraphComponent', () => {
       stub.refreshView.calls.reset();
       component.selectNode('1');
       expect(stub.refreshView).toHaveBeenCalled();
+    });
+  });
+
+  describe('size-aware layout', () => {
+    const net = (size: number, complete: boolean): CoauthorInfo => {
+      const ids = Array.from({ length: size - 1 }, (_, i) => String(i + 2));
+      const all = ['1', ...ids];
+      const links: any[] = [];
+      for (let i = 0; i < all.length; i++)
+        for (let j = i + 1; j < all.length; j++)
+          if (complete || i === 0) links.push({ source: all[i], target: all[j], collabStrength: 1 });
+      return { data: { nodes: ids.map((id) => makeNode({ scopus_id: id })), links } };
+    };
+    const load = (info: CoauthorInfo) => {
+      authorServiceSpy.getCoauthorsById.and.returnValue(of(info));
+      component.ngOnInit();
+    };
+
+    it('shows every node label and every link in a small network', () => {
+      load(net(5, true));
+      expect(component.scale).toBe('small');
+      expect(component.linkMode).toBe('all');
+      expect(component.d3Links.length).toBe(10);
+      expect(component.d3Nodes.every((n) => n.showLabel)).toBeTrue();
+    });
+
+    it('shrinks nodes, limits labels and filters links in a large dense network', () => {
+      load(net(100, true));
+      expect(component.scale).toBe('large');
+      expect(component.linkMode).toBe('top');
+      expect(component.allLinks.length).toBe(4950);
+      expect(component.d3Links.length).toBeLessThan(400);
+      expect(component.d3Nodes.filter((n) => n.showLabel).length).toBe(16);
+      expect(component.d3Nodes.every((n) => n.r >= 6 && n.r <= 24)).toBeTrue();
+      expect(component.d3Nodes.find((n) => String(n.id) === '1')?.degree).toBe(99);
+    });
+
+    it('keeps the mode the user picked when an expansion changes the network', () => {
+      load(net(100, true));
+      component.setLinkMode('direct');
+      expect(component.d3Links.length).toBe(99);
+      authorServiceSpy.getCoauthorsById.and.returnValue(
+        of({
+          data: {
+            nodes: [makeNode({ scopus_id: '500' })],
+            links: [{ source: '2', target: '500', collabStrength: 1 }],
+          },
+        } as any),
+      );
+      component.expandGraph('2');
+      expect(component.linkMode).toBe('direct');
+    });
+
+    it('moves to the large scale when expanding a small network past 60 nodes', () => {
+      load(net(9, false));
+      expect(component.scale).toBe('small');
+      const extra = Array.from({ length: 61 }, (_, i) => String(1000 + i));
+      authorServiceSpy.getCoauthorsById.and.returnValue(
+        of({
+          data: {
+            nodes: extra.map((id) => makeNode({ scopus_id: id })),
+            links: extra.map((id) => ({ source: '2', target: id, collabStrength: 1 })),
+          },
+        } as any),
+      );
+      component.expandGraph('2');
+      expect(component.d3Nodes.length).toBe(70);
+      expect(component.scale).toBe('large');
+      expect(component.linkMode).toBe('top');
+    });
+
+    it('shows and highlights every link of the selected author, even in direct mode', () => {
+      load(net(20, true));
+      component.setLinkMode('direct');
+      component.selectNode('5');
+      const touching = component.d3Links.filter(
+        (l: any) => String(l.source) === '5' || String(l.target) === '5',
+      );
+      expect(touching.length).toBe(19);
+      expect(touching.every((l) => l.color === '#2563eb')).toBeTrue();
+    });
+
+    it('uses readable names that keep surname particles', () => {
+      load({ data: { nodes: [makeNode({ first_name: 'Youszef', last_name: 'da Silva' })], links: [] } });
+      expect(component.d3Nodes.find((n) => String(n.id) === '2')?.label).toBe('Youszef da Silva');
     });
   });
 });
