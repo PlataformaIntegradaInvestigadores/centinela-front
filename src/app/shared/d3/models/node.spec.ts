@@ -119,4 +119,24 @@ describe('Node', () => {
       expect(node.color).toMatch(/^rgb\(/);
     });
   });
+
+  describe('optional overrides', () => {
+    it('r returns the explicit radius when set', () => {
+      const node = new Node('1', 100, 'L', popover);
+      node.radius = 12;
+      expect(node.r).toBe(12);
+    });
+
+    it('fontSize returns the explicit labelSize when set', () => {
+      const node = new Node('1', 100, 'L', popover);
+      node.labelSize = 11;
+      expect(node.fontSize).toBe('11px');
+    });
+
+    it('shows its label and is not hovered by default', () => {
+      const node = new Node('1', 100, 'L', popover);
+      expect(node.showLabel).toBeTrue();
+      expect(node.hovered).toBeFalse();
+    });
+  });
 });

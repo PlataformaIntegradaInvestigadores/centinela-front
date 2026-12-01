@@ -92,4 +92,28 @@ describe('NodeVisualComponent', () => {
     component.navigate();
     expect(routerSpy.navigate).toHaveBeenCalledWith(['author', 'n-1']);
   });
+
+  describe('labelVisible', () => {
+    const make = (over: any) => ({ showLabel: false, isSelected: false, hovered: false, ...over });
+
+    it('hides the label when not labelled, selected or hovered', () => {
+      component.node = make({}) as any;
+      expect(component.labelVisible).toBeFalse();
+    });
+
+    it('shows the label when labelled, selected or hovered', () => {
+      component.node = make({ showLabel: true }) as any;
+      expect(component.labelVisible).toBeTrue();
+      component.node = make({ isSelected: true }) as any;
+      expect(component.labelVisible).toBeTrue();
+      component.node = make({ hovered: true }) as any;
+      expect(component.labelVisible).toBeTrue();
+    });
+
+    it('setHovered toggles the hovered flag', () => {
+      component.node = make({}) as any;
+      component.setHovered(true);
+      expect(component.node.hovered).toBeTrue();
+    });
+  });
 });

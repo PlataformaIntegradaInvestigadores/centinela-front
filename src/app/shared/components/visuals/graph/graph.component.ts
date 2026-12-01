@@ -3,8 +3,10 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  ElementRef,
   HostListener,
   Input,
+  OnDestroy,
   OnInit,
 } from '@angular/core';
 import { D3Service, ForceDirectedGraph, Link, Node } from '../../../d3';
@@ -27,10 +29,14 @@ import { D3Service, ForceDirectedGraph, Link, Node } from '../../../d3';
   `,
   styleUrls: ['./graph.component.css'],
 })
-export class GraphComponent implements OnInit, AfterViewInit {
+export class GraphComponent implements OnInit, AfterViewInit, OnDestroy {
   @Input() nodes!: Node[];
   @Input() links!: Link[];
   @Input() forces: any;
+  // Si es true, la simulacion usa el tamano real del contenedor (y lo sigue al
+  // redimensionar) en vez de 70% del ancho de ventana x 600 de alto.
+  @Input() fitContainer = false;
+  private resizeObserver?: ResizeObserver;
   graph!: ForceDirectedGraph;
   private _options: { width: number; height: number } = { width: 400, height: 400 };
 
@@ -42,6 +48,7 @@ export class GraphComponent implements OnInit, AfterViewInit {
   constructor(
     private d3Service: D3Service,
     private ref: ChangeDetectorRef,
+    private host: ElementRef<HTMLElement>,
   ) {}
 
   refreshView(): void {
@@ -69,9 +76,23 @@ export class GraphComponent implements OnInit, AfterViewInit {
 
   ngAfterViewInit() {
     this.graph.initSimulation(this.options);
+    if (this.fitContainer && typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => this.onResize());
+      this.resizeObserver.observe(this.host.nativeElement);
+    }
+  }
+
+  ngOnDestroy() {
+    this.resizeObserver?.disconnect();
   }
 
   get options() {
+    if (this.fitContainer) {
+      const el = this.host.nativeElement;
+      if (el.clientWidth && el.clientHeight) {
+        return (this._options = { width: el.clientWidth, height: el.clientHeight });
+      }
+    }
     let width: number;
 
     if (window.innerWidth > 768) {

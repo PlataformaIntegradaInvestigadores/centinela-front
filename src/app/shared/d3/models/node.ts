@@ -21,6 +21,12 @@ export class Node implements d3.SimulationNodeDatum {
   expandStatus?: 'success' | 'empty';
   isSelected = false;
   isExpanded = false;
+  // Overrides opcionales: si no se definen, r/fontSize usan las formulas de siempre
+  // (asi el grafo de Relevant Authors no cambia).
+  radius?: number;
+  labelSize?: number;
+  showLabel = true;
+  hovered = false;
   popover: PopoverNode;
 
   constructor(
@@ -46,6 +52,7 @@ export class Node implements d3.SimulationNodeDatum {
   };
 
   get r() {
+    if (this.radius !== undefined) return this.radius;
     if (this.weight) {
       if (this.totalNodes <= 50) {
         return Math.sqrt(this.weight) * 50;
@@ -64,6 +71,7 @@ export class Node implements d3.SimulationNodeDatum {
   }
 
   get fontSize() {
+    if (this.labelSize !== undefined) return this.labelSize + 'px';
     if (this.weight) {
       if (this.totalNodes <= 50) {
         return Math.max(16, Math.sqrt(this.weight) * 14) + 'px';

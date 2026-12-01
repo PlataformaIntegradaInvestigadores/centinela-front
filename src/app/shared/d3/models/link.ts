@@ -10,6 +10,11 @@ export class Link implements d3.SimulationLinkDatum<Node> {
 
   strokeWidth: number;
 
+  // Estilo opcional de dibujo; strokeWidth sigue siendo el dato (fuerza * 5).
+  color?: string;
+  opacity?: number;
+  width?: number;
+
   constructor(source: Node | string | number, target: Node | string | number, strokeWidth: number) {
     // @ts-expect-error source may be a string/number id before d3 resolves it to a Node instance
     this.source = source;

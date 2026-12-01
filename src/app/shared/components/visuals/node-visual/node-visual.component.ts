@@ -50,6 +50,8 @@ import { Node } from '../../../d3';
       triggers="manual"
       #p1="ngbPopover"
       (click)="togglePopover(p1)"
+      (mouseenter)="setHovered(true)"
+      (mouseleave)="setHovered(false)"
       style="cursor: pointer;"
       container="body"
     >
@@ -72,7 +74,7 @@ import { Node } from '../../../d3';
         cy="0"
         [attr.r]="node.r"
       ></svg:circle>
-      <svg:text class="node-name" [attr.font-size]="node.fontSize">
+      <svg:text *ngIf="labelVisible" class="node-name" [attr.font-size]="node.fontSize">
         {{ node.label ? node.label : node.id }}
       </svg:text>
     </svg:g>
@@ -83,6 +85,15 @@ export class NodeVisualComponent {
   @Input('nodeVisual') node!: Node;
 
   constructor(private router: Router) {}
+
+  get labelVisible(): boolean {
+    return this.node.showLabel || this.node.isSelected || this.node.hovered;
+  }
+
+  // El evento de plantilla ya marca la vista (y sus ancestros OnPush) para revision.
+  setHovered(value: boolean) {
+    this.node.hovered = value;
+  }
 
   togglePopover(popover: NgbPopover) {
     this.node.popover.onSelect?.();

@@ -3,6 +3,15 @@ import { Link } from './link';
 import { Node } from './node';
 import * as d3 from 'd3';
 
+export interface GraphForces {
+  manyBody: number;
+  collide: number;
+  // Overrides opcionales; sin ellos se mantienen los valores historicos.
+  charge?: number;
+  linkDistance?: number;
+  collidePadding?: number;
+}
+
 const FORCES = {
   LINKS: 1 / 500,
   COLLISION: 1,
@@ -15,13 +24,13 @@ export class ForceDirectedGraph {
 
   public nodes: Node[] = [];
   public links: Link[] = [];
-  public forces: { manyBody: number; collide: number };
+  public forces: GraphForces;
 
   constructor(
     nodes: Node[],
     links: Link[],
     options: { width: number; height: number },
-    forces: { manyBody: number; collide: number },
+    forces: GraphForces,
   ) {
     this.nodes = nodes;
     this.links = links;
@@ -51,6 +60,7 @@ export class ForceDirectedGraph {
           return d['id'];
         })
         .distance((d: any) => {
+          if (this.forces?.linkDistance !== undefined) return this.forces.linkDistance;
           const sourceR = d.source?.r || 35;
           const targetR = d.target?.r || 35;
           return sourceR + targetR + 80;
@@ -62,6 +72,19 @@ export class ForceDirectedGraph {
       // .strength(FORCES.LINKS)
       // .strength(1 / (this.nodes.length * 10))
     );
+  }
+
+  /** Cambia las fuerzas en caliente (p. ej. al cambiar la escala del grafo) y recoloca. */
+  setForces(forces: GraphForces) {
+    this.forces = forces;
+    if (!this.simulation) return;
+    this.initLinks();
+    // forceManyBody/forceCollide cachean sus valores por nodo: reasignarlos los recalcula
+    const charge = this.simulation.force('charge') as d3.ForceManyBody<any> | undefined;
+    charge?.strength(() => this.forces.charge ?? -150);
+    const collide = this.simulation.force('collide') as d3.ForceCollide<any> | undefined;
+    collide?.radius((d: any) => (d['r'] || 35) + (this.forces.collidePadding ?? 15));
+    this.simulation.alpha(0.5).restart();
   }
 
   initSimulation(options: { width: number; height: number }) {
@@ -87,7 +110,7 @@ export class ForceDirectedGraph {
         .velocityDecay(0.45)
         .force(
           'charge',
-          d3.forceManyBody().strength(() => -150),
+          d3.forceManyBody().strength(() => this.forces?.charge ?? -150),
         )
         .force(
           'collide',
@@ -96,7 +119,7 @@ export class ForceDirectedGraph {
             .strength(FORCES.COLLISION)
             .radius((d) => {
               // @ts-expect-error d3 force-collide node datum typing doesn't expose custom 'r' property
-              return (d['r'] || 35) + 15;
+              return (d['r'] || 35) + (this.forces?.collidePadding ?? 15);
             })
             .iterations(4),
         );
