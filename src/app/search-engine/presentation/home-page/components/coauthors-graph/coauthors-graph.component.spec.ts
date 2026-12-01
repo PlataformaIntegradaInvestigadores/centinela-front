@@ -602,6 +602,44 @@ describe('CoauthorsGraphComponent', () => {
       expect(tail.every((n) => n.showLabel)).toBeTrue();
     });
 
+    it('keeps the labelled authors stable when an expansion adds a node', () => {
+      load(net(100, true));
+      const before = new Set(component.d3Nodes.filter((n) => n.showLabel).map((n) => String(n.id)));
+      authorServiceSpy.getCoauthorsById.and.returnValue(
+        of({
+          data: {
+            nodes: [makeNode({ scopus_id: '500' })],
+            links: [{ source: '50', target: '500', collabStrength: 1 }],
+          },
+        } as any),
+      );
+      component.expandGraph('50');
+      const after = component.d3Nodes.filter((n) => n.showLabel).map((n) => String(n.id));
+      expect(after.filter((id) => before.has(id)).length).toBeGreaterThanOrEqual(14);
+    });
+
+    it('loads a 12k-link network without quadratic dedupe', () => {
+      const t0 = performance.now();
+      load(net(160, true));
+      expect(component.allLinks.length).toBe(12720);
+      expect(performance.now() - t0).toBeLessThan(1000);
+    });
+
+    it('reuses link objects and skips re-initialising links when only the selection changes', () => {
+      const initLinks = jasmine.createSpy('initLinks');
+      (component as any).graphComponent = {
+        refreshView: () => undefined,
+        graph: { initLinks, setForces: () => undefined },
+      };
+      load(net(5, true));
+      const before = [...component.d3Links];
+      initLinks.calls.reset();
+      component.selectNode('3');
+      expect(component.d3Links.every((l, i) => l === before[i])).toBeTrue();
+      expect(initLinks).not.toHaveBeenCalled();
+      expect(component.d3Links.some((l) => l.color === '#2563eb')).toBeTrue();
+    });
+
     it('uses readable names that keep surname particles', () => {
       load({ data: { nodes: [makeNode({ first_name: 'Youszef', last_name: 'da Silva' })], links: [] } });
       expect(component.d3Nodes.find((n) => String(n.id) === '2')?.label).toBe('Youszef da Silva');

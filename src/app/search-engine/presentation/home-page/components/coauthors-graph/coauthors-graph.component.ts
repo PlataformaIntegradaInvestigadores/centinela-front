@@ -15,6 +15,7 @@ import {
   SCALE_CONFIG,
   displayName,
   nodeRadius,
+  pairKey,
   pickLabelled,
   scaleFor,
   selectVisibleLinks,
@@ -53,6 +54,8 @@ export class CoauthorsGraphComponent implements OnInit {
   // Todas las relaciones conocidas (carga inicial + expansiones). d3Links es solo
   // el subconjunto visible segun linkMode; grados y colaboradores salen de aqui.
   allLinks: RawLink[] = [];
+  private allLinkKeys = new Set<string>();
+  private linkCache = new Map<string, Link>();
   scale: GraphScale = 'small';
   linkMode: LinkMode = 'all';
   userPickedMode = false;
@@ -190,12 +193,10 @@ export class CoauthorsGraphComponent implements OnInit {
     const sourceIndex = this.getIndexByScopusId(sourceId);
     const targetIndex = this.getIndexByScopusId(targetId);
     if (sourceIndex === -1 || targetIndex === -1) return false;
-    const exists = this.allLinks.some(
-      (l) =>
-        (l.source === sourceId && l.target === targetId) ||
-        (l.source === targetId && l.target === sourceId),
-    );
-    if (exists) return false;
+    // Set de pares: con 13k relaciones un .some() por enlace era O(L^2)
+    const key = pairKey({ source: sourceId, target: targetId });
+    if (this.allLinkKeys.has(key)) return false;
+    this.allLinkKeys.add(key);
     this.d3Nodes[sourceIndex].degree++;
     this.d3Nodes[targetIndex].degree++;
     this.allLinks.push({
@@ -225,17 +226,24 @@ export class CoauthorsGraphComponent implements OnInit {
     if (!this.userPickedMode) this.linkMode = cfg.defaultMode;
 
     const rootId = this.rootId;
+    const rootWeights = new Map<string, number>();
+    this.allLinks.forEach((l) => {
+      if (l.source === rootId) rootWeights.set(l.target, tieWeight(l));
+      else if (l.target === rootId) rootWeights.set(l.source, tieWeight(l));
+    });
+    // Orden de insercion estable e independiente del orden de dibujo de d3Nodes:
+    // pickLabelled desempata por este orden, asi las etiquetas no saltan de nodo
+    // al expandir (coautores directos primero, luego mas conectados, luego id).
+    const ordered = [...this.d3Nodes].sort(
+      (a, b) =>
+        (a.level ?? 1) - (b.level ?? 1) ||
+        b.degree - a.degree ||
+        String(a.id).localeCompare(String(b.id)),
+    );
     const weights = new Map<string, number>();
-    this.d3Nodes.forEach((node) => {
+    ordered.forEach((node) => {
       const id = String(node.id);
-      if (id === rootId) {
-        weights.set(id, 0);
-        return;
-      }
-      const rootLink = this.allLinks.find(
-        (l) => (l.source === rootId && l.target === id) || (l.target === rootId && l.source === id),
-      );
-      weights.set(id, rootLink ? tieWeight(rootLink) : 1);
+      weights.set(id, id === rootId ? 0 : (rootWeights.get(id) ?? 1));
     });
     const maxWeight = Math.max(0, ...weights.values());
     const labelled = pickLabelled(weights, rootId, cfg.labelLimit);
@@ -279,22 +287,39 @@ export class CoauthorsGraphComponent implements OnInit {
     }, 900);
   }
 
-  /** Reconstruye d3Links en el mismo array: la simulacion y <graph> guardan esa referencia. */
+  /**
+   * Sincroniza d3Links (mismo array: la simulacion y <graph> guardan esa referencia).
+   * Reutiliza las instancias de Link por par de autores para que *ngFor no recree
+   * los componentes, y solo reinicia el forceLink si cambia el conjunto visible
+   * (seleccionar un autor en modo 'All' solo cambia estilos).
+   */
   private refreshLinks() {
     const cfg = SCALE_CONFIG[this.scale];
     const pinned = this.selectedNode ? String(this.selectedNode.author.scopus_id) : null;
     const visible = selectVisibleLinks(this.allLinks, this.rootId, this.linkMode, cfg.topK, pinned);
     const maxWeight = Math.max(1, ...visible.map(tieWeight));
 
-    this.d3Links.length = 0;
-    visible.forEach((raw) => {
-      const link = new Link(raw.source, raw.target, raw.collabStrength * 5);
+    const keys = visible.map(pairKey);
+    const sameSet =
+      keys.length === this.d3Links.length &&
+      keys.every((k, i) => this.linkCache.get(k) === this.d3Links[i]);
+
+    const next = visible.map((raw, i) => {
+      let link = this.linkCache.get(keys[i]);
+      if (!link) {
+        link = new Link(raw.source, raw.target, raw.collabStrength * 5);
+        this.linkCache.set(keys[i], link);
+      }
       link.width = 0.75 + 1.25 * (tieWeight(raw) / maxWeight);
       const touchesPinned = pinned !== null && (raw.source === pinned || raw.target === pinned);
       link.color = touchesPinned ? HIGHLIGHT_COLOR : LINK_COLOR;
       link.opacity = touchesPinned ? 0.9 : pinned ? 0.06 : LINK_OPACITY[this.scale];
-      this.d3Links.push(link);
+      return link;
     });
+    if (sameSet) return;
+
+    this.d3Links.length = 0;
+    this.d3Links.push(...next);
     this.graphComponent?.graph?.initLinks();
   }
 

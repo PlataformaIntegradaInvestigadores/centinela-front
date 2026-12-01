@@ -74,7 +74,8 @@ export function nodeRadius(weight: number, maxWeight: number, cfg: ScaleConfig):
   return cfg.minR + (cfg.maxR - cfg.minR) * Math.sqrt(weight / maxWeight);
 }
 
-const pairKey = (l: RawLink) =>
+/** Clave de par no dirigida: A-B y B-A son la misma relacion. */
+export const pairKey = (l: Pick<RawLink, 'source' | 'target'>) =>
   l.source < l.target ? `${l.source}|${l.target}` : `${l.target}|${l.source}`;
 
 export function selectVisibleLinks(
