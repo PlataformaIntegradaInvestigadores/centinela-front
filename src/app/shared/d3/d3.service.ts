@@ -63,7 +63,7 @@ export class D3Service {
 
     function ended(e: any) {
       if (!e.active) graph.simulation.alphaTarget(0);
-      if (node.level === 0) {
+      if (node.staysPinned) {
         node.fx = node.x;
         node.fy = node.y;
       } else {

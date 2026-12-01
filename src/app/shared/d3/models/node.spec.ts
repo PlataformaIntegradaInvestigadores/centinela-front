@@ -139,4 +139,17 @@ describe('Node', () => {
       expect(node.hovered).toBeFalse();
     });
   });
+
+  describe('staysPinned', () => {
+    it('is true for the central (level 0) node and for anchored nodes', () => {
+      expect(new Node('1', 1, 'L', popover, undefined, undefined, 0).staysPinned).toBeTrue();
+      const anchored = new Node('2', 1, 'L', popover, undefined, undefined, 1);
+      anchored.anchor = { x: 1, y: 2 };
+      expect(anchored.staysPinned).toBeTrue();
+    });
+
+    it('is false for free nodes', () => {
+      expect(new Node('2', 1, 'L', popover, undefined, undefined, 1).staysPinned).toBeFalse();
+    });
+  });
 });

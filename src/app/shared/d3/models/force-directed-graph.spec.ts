@@ -132,4 +132,12 @@ describe('ForceDirectedGraph', () => {
       expect((graph.simulation.force('links') as any).distance()(links[0])).toBe(150);
     });
   });
+
+  it('pins anchored nodes relative to the centre', () => {
+    const nodes = makeNodes();
+    nodes[1].anchor = { x: 10, y: -5 };
+    new ForceDirectedGraph(nodes, makeLinks(nodes), options, forces);
+    expect(nodes[1].fx).toBe(410);
+    expect(nodes[1].fy).toBe(295);
+  });
 });

@@ -28,8 +28,16 @@ export class Node implements d3.SimulationNodeDatum {
   showLabel = true;
   // Con nodos pequenos el nombre no cabe dentro del circulo: se dibuja debajo.
   labelBelow = false;
+  // Layout fijo (anillos): posicion relativa al centro y angulo de la etiqueta radial
+  anchor?: { x: number; y: number };
+  labelAngle?: number;
   hovered = false;
   popover: PopoverNode;
+
+  /** Tras arrastrar, el central y los nodos con posicion fija se quedan donde se sueltan. */
+  get staysPinned(): boolean {
+    return this.level === 0 || this.anchor !== undefined;
+  }
 
   constructor(
     id: string | number,

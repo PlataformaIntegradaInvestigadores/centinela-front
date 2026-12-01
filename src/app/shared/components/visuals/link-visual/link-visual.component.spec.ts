@@ -42,4 +42,22 @@ describe('LinkVisualComponent', () => {
       expect(component.width).toBe(1.5);
     });
   });
+
+  describe('curved links', () => {
+    it('has no path for a straight link', () => {
+      component.link = { strokeWidth: 1, source: { x: 0, y: 0 }, target: { x: 10, y: 0 } } as any;
+      expect(component.path).toBeNull();
+    });
+
+    it('bends through a point pulled towards curveVia', () => {
+      component.link = {
+        strokeWidth: 1,
+        source: { x: 100, y: 0 },
+        target: { x: 0, y: 100 },
+        curveVia: { x: 0, y: 0 },
+      } as any;
+      // punto medio (50,50) acercado al centro: 0 + 50*0.35 = 17.5
+      expect(component.path).toBe('M100,0 Q17.5,17.5 0,100');
+    });
+  });
 });

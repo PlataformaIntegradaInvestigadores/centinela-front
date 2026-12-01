@@ -79,6 +79,8 @@ import { Node } from '../../../d3';
         class="node-name"
         [class.node-name-below]="node.labelBelow"
         [attr.y]="labelY"
+        [attr.transform]="labelTransform"
+        [attr.text-anchor]="labelAnchor"
         [attr.font-size]="node.fontSize"
       >
         {{ node.label ? node.label : node.id }}
@@ -98,8 +100,25 @@ export class NodeVisualComponent {
 
   /** Centro vertical de la etiqueta: dentro del circulo, o justo debajo si labelBelow. */
   get labelY(): number {
-    if (!this.node.labelBelow) return 0;
+    if (!this.node.labelBelow || this.node.labelAngle !== undefined) return 0;
     return this.node.r + 4 + (this.node.labelSize ?? 12) * 0.6;
+  }
+
+  /** Etiqueta radial hacia fuera; en la mitad izquierda se gira 180 para no leerla al reves. */
+  get labelTransform(): string | null {
+    const angle = this.node.labelAngle;
+    if (angle === undefined) return null;
+    const deg = Math.round((angle * 180) / Math.PI);
+    const offset = this.node.r + 4;
+    return Math.cos(angle) < 0
+      ? `rotate(${deg + 180}) translate(${-offset},0)`
+      : `rotate(${deg}) translate(${offset},0)`;
+  }
+
+  get labelAnchor(): string | null {
+    const angle = this.node.labelAngle;
+    if (angle === undefined) return null;
+    return Math.cos(angle) < 0 ? 'end' : 'start';
   }
 
   // El evento de plantilla ya marca la vista (y sus ancestros OnPush) para revision.

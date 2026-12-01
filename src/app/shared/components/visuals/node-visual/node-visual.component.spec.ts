@@ -128,4 +128,24 @@ describe('NodeVisualComponent', () => {
       expect(component.labelY).toBeCloseTo(20.6, 5);
     });
   });
+
+  describe('radial labels', () => {
+    it('has no transform or anchor without labelAngle', () => {
+      component.node = { r: 10 } as any;
+      expect(component.labelTransform).toBeNull();
+      expect(component.labelAnchor).toBeNull();
+    });
+
+    it('points right-half labels outwards from the circle edge', () => {
+      component.node = { r: 10, labelAngle: 0 } as any;
+      expect(component.labelTransform).toBe('rotate(0) translate(14,0)');
+      expect(component.labelAnchor).toBe('start');
+    });
+
+    it('flips left-half labels so they are not upside down', () => {
+      component.node = { r: 10, labelAngle: Math.PI } as any;
+      expect(component.labelTransform).toBe('rotate(360) translate(-14,0)');
+      expect(component.labelAnchor).toBe('end');
+    });
+  });
 });

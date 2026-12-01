@@ -98,6 +98,9 @@ export class ForceDirectedGraph {
       if (node.level === 0) {
         node.fx = centerX;
         node.fy = centerY;
+      } else if (node.anchor) {
+        node.fx = centerX + node.anchor.x;
+        node.fy = centerY + node.anchor.y;
       }
     });
 
