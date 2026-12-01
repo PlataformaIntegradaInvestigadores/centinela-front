@@ -18,8 +18,9 @@ export interface ScaleConfig {
 }
 
 export const SCALE_CONFIG: Record<GraphScale, ScaleConfig> = {
+  // Radios pensados para que el nombre (dos renglones) quepa dentro del circulo
   small: {
-    minR: 26,
+    minR: 34,
     maxR: 40,
     rootR: 48,
     linkDistance: 150,
@@ -29,9 +30,9 @@ export const SCALE_CONFIG: Record<GraphScale, ScaleConfig> = {
     defaultMode: 'all',
   },
   medium: {
-    minR: 10,
-    maxR: 24,
-    rootR: 32,
+    minR: 26,
+    maxR: 32,
+    rootR: 44,
     linkDistance: 80,
     charge: -180,
     labelLimit: 25,
@@ -39,9 +40,9 @@ export const SCALE_CONFIG: Record<GraphScale, ScaleConfig> = {
     defaultMode: 'top',
   },
   large: {
-    minR: 6,
-    maxR: 16,
-    rootR: 24,
+    minR: 22,
+    maxR: 28,
+    rootR: 40,
     linkDistance: 55,
     charge: -90,
     labelLimit: 15,
@@ -182,6 +183,9 @@ export interface RingOptions {
   rootR: number;
   labelSize: number;
   maxPerRing: number;
+  // packed: nombres dentro del circulo, anillos llenos por circunferencia
+  packed?: boolean;
+  ringGap?: number;
 }
 
 export interface RingPlacement {
@@ -251,6 +255,16 @@ export function ringLayout(
     .filter((n) => n.level <= 1)
     .sort((a, b) => b.weight - a.weight || a.id.localeCompare(b.id))
     .map((n) => n.id);
+  const parentAngleOf = (n: RingNode) => placements.get(n.parentId ?? '')?.angle ?? Math.PI * 1.5;
+  const expandedNodes = () =>
+    nodes
+      .filter((n) => n.level > 1)
+      .sort((a, b) => parentAngleOf(a) - parentAngleOf(b) || a.id.localeCompare(b.id))
+      .map((n) => n.id);
+
+  if (opts.packed)
+    return packedRings(direct, expandedNodes, links, weights, spacing, opts, placements);
+
   const rings: string[][] = chunk(direct).map((ids) => orderByNeighbourhood(ids, links, weights));
 
   let radius = 0;
@@ -271,11 +285,124 @@ export function ringLayout(
   rings.forEach(placeRing);
 
   // Autores descubiertos al expandir: anillos exteriores, junto al angulo de su padre
-  const parentAngle = (n: RingNode) => placements.get(n.parentId ?? '')?.angle ?? Math.PI * 1.5;
-  const expanded = nodes
-    .filter((n) => n.level > 1)
-    .sort((a, b) => parentAngle(a) - parentAngle(b) || a.id.localeCompare(b.id))
-    .map((n) => n.id);
-  chunk(expanded).forEach(placeRing);
+  chunk(expandedNodes()).forEach(placeRing);
   return placements;
+}
+
+/**
+ * Anillos llenos (nombres dentro del circulo): no hace falta hueco para etiquetas,
+ * asi que cada anillo lleva los circulos que caben en su circunferencia y el
+ * siguiente va pegado (un diametro + ringGap mas afuera).
+ */
+function packedRings(
+  direct: string[],
+  expandedNodes: () => string[],
+  links: RawLink[],
+  weights: Map<string, number>,
+  spacing: number,
+  opts: RingOptions,
+  placements: Map<string, RingPlacement>,
+): Map<string, RingPlacement> {
+  const gap = opts.ringGap ?? 8;
+  let radius = opts.rootR + opts.nodeR + gap;
+  let ring = 0;
+  // Cuantos caben sin que la cuerda entre vecinos baje de spacing
+  const capacity = (r: number) =>
+    spacing >= 2 * r ? 1 : Math.max(1, Math.floor(Math.PI / Math.asin(spacing / (2 * r))));
+
+  // Radio con el que n circulos caben en un solo anillo
+  const radiusFor = (n: number) => (n > 1 ? spacing / (2 * Math.sin(Math.PI / n)) : 0);
+
+  const place = (all: string[], reorder: boolean) => {
+    let rest = all;
+    while (rest.length) {
+      // Si todo lo que queda cabe en un anillo no mas lejos que el siguiente,
+      // se pone junto (anillo algo mas ancho) en vez de dejar sueltos afuera
+      const next = radius + 2 * opts.nodeR + gap;
+      if (rest.length > capacity(radius) && radiusFor(rest.length) <= next) {
+        radius = Math.max(radius, radiusFor(rest.length));
+      }
+      const take = rest.slice(0, capacity(radius));
+      rest = rest.slice(take.length);
+      const ids = reorder ? orderByNeighbourhood(take, links, weights) : take;
+      ids.forEach((id, i) => {
+        const angle = -Math.PI / 2 + (2 * Math.PI * i) / ids.length;
+        placements.set(id, {
+          x: radius * Math.cos(angle),
+          y: radius * Math.sin(angle),
+          angle,
+          ring,
+        });
+      });
+      ring++;
+      radius += 2 * opts.nodeR + gap;
+    }
+  };
+  place(direct, true);
+  place(expandedNodes(), false);
+  return placements;
+}
+
+export interface Extent {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
+/**
+ * Caja que ocupan los nodos usando su posicion fijada (fx/fy) si la tienen: con
+ * posiciones calculadas no hay que esperar a que la simulacion o el DOM las alcancen.
+ */
+export function nodeExtent(
+  nodes: { x?: number; y?: number; fx?: number | null; fy?: number | null; r: number }[],
+): Extent | null {
+  if (!nodes.length) return null;
+  const ext = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+  nodes.forEach((n) => {
+    const x = n.fx ?? n.x ?? 0;
+    const y = n.fy ?? n.y ?? 0;
+    ext.minX = Math.min(ext.minX, x - n.r);
+    ext.minY = Math.min(ext.minY, y - n.r);
+    ext.maxX = Math.max(ext.maxX, x + n.r);
+    ext.maxY = Math.max(ext.maxY, y + n.r);
+  });
+  return ext;
+}
+
+/** Zoom y desplazamiento para encajar la caja centrada (90%, maximo 1.5x), dejando sitio al panel. */
+export function fitTransform(
+  ext: Extent,
+  viewWidth: number,
+  viewHeight: number,
+  panelWidth: number,
+): { k: number; tx: number; ty: number } {
+  const width = Math.max(1, ext.maxX - ext.minX);
+  const height = Math.max(1, ext.maxY - ext.minY);
+  const effectiveWidth = Math.max(300, viewWidth - panelWidth);
+  const k = Math.min(Math.min(effectiveWidth / width, viewHeight / height) * 0.9, 1.5);
+  return {
+    k,
+    tx: effectiveWidth / 2 - k * (ext.minX + width / 2),
+    ty: viewHeight / 2 - k * (ext.minY + height / 2),
+  };
+}
+
+/**
+ * Encaja un nombre dentro de un circulo de radio r: nombre y apellido en dos
+ * renglones y letra reducida si el renglon mas largo no cabe (~0.56em por caracter).
+ */
+export function fitLabel(
+  name: string,
+  r: number,
+  maxSize: number,
+): { lines: string[]; size: number } {
+  const trimmed = (name || '').trim();
+  const firstSpace = trimmed.indexOf(' ');
+  const lines =
+    firstSpace > 0 ? [trimmed.slice(0, firstSpace), trimmed.slice(firstSpace + 1)] : [trimmed];
+  const longest = Math.max(1, ...lines.map((l) => l.length));
+  const byWidth = (2 * r * 0.82) / (longest * 0.56);
+  const byHeight = (2 * r * 0.75) / (lines.length * 1.15);
+  return { lines, size: Math.min(maxSize, byWidth, byHeight) };
 }

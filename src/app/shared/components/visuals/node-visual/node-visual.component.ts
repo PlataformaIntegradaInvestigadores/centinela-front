@@ -83,7 +83,10 @@ import { Node } from '../../../d3';
         [attr.text-anchor]="labelAnchor"
         [attr.font-size]="node.fontSize"
       >
-        {{ node.label ? node.label : node.id }}
+        <ng-container *ngIf="labelRows as rows; else singleLine">
+          <svg:tspan *ngFor="let row of rows" x="0" [attr.y]="row.y">{{ row.text }}</svg:tspan>
+        </ng-container>
+        <ng-template #singleLine>{{ node.label ? node.label : node.id }}</ng-template>
       </svg:text>
     </svg:g>
   `,
@@ -102,6 +105,14 @@ export class NodeVisualComponent {
   get labelY(): number {
     if (!this.node.labelBelow || this.node.labelAngle !== undefined) return 0;
     return this.node.r + 4 + (this.node.labelSize ?? 12) * 0.6;
+  }
+
+  /** Renglones del nombre centrados verticalmente en el circulo (interlineado 1.1). */
+  get labelRows(): { text: string; y: number }[] | null {
+    const lines = this.node.labelLines;
+    if (!lines?.length) return null;
+    const lineHeight = (this.node.labelSize ?? 12) * 1.1;
+    return lines.map((text, i) => ({ text, y: (i - (lines.length - 1) / 2) * lineHeight }));
   }
 
   /** Etiqueta radial hacia fuera; en la mitad izquierda se gira 180 para no leerla al reves. */

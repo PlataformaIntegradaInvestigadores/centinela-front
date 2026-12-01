@@ -148,4 +148,19 @@ describe('NodeVisualComponent', () => {
       expect(component.labelAnchor).toBe('end');
     });
   });
+
+  describe('labelRows', () => {
+    it('is null without labelLines', () => {
+      component.node = { labelSize: 10 } as any;
+      expect(component.labelRows).toBeNull();
+    });
+
+    it('centres the rows vertically on the circle', () => {
+      component.node = { labelSize: 10, labelLines: ['Pablo', 'Venegas'] } as any;
+      const rows = component.labelRows!;
+      expect(rows.map((r) => r.text)).toEqual(['Pablo', 'Venegas']);
+      expect(rows[0].y).toBeCloseTo(-5.5, 5);
+      expect(rows[1].y).toBeCloseTo(5.5, 5);
+    });
+  });
 });

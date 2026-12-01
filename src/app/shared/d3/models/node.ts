@@ -31,6 +31,8 @@ export class Node implements d3.SimulationNodeDatum {
   // Layout fijo (anillos): posicion relativa al centro y angulo de la etiqueta radial
   anchor?: { x: number; y: number };
   labelAngle?: number;
+  // Nombre partido en renglones (p. ej. nombre / apellido) para que quepa en el circulo
+  labelLines?: string[];
   hovered = false;
   popover: PopoverNode;
 

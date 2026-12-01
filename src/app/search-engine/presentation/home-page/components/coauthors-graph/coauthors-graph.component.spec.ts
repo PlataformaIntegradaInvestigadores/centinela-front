@@ -5,7 +5,11 @@ import { of, throwError } from 'rxjs';
 import * as d3 from 'd3';
 import { CoauthorsGraphComponent } from './coauthors-graph.component';
 import { AuthorService } from '../../../../domain/services/author.service';
-import { Author, AuthorNode, CoauthorInfo } from '../../../../../shared/interfaces/author.interface';
+import {
+  Author,
+  AuthorNode,
+  CoauthorInfo,
+} from '../../../../../shared/interfaces/author.interface';
 
 describe('CoauthorsGraphComponent', () => {
   let component: CoauthorsGraphComponent;
@@ -19,7 +23,13 @@ describe('CoauthorsGraphComponent', () => {
   } as Author;
 
   const makeNode = (over: Partial<AuthorNode> = {}): AuthorNode =>
-    ({ scopus_id: '2', initials: 'CD', first_name: 'Carl', last_name: 'Diaz', ...over }) as AuthorNode;
+    ({
+      scopus_id: '2',
+      initials: 'CD',
+      first_name: 'Carl',
+      last_name: 'Diaz',
+      ...over,
+    }) as AuthorNode;
 
   const coauthors: CoauthorInfo = {
     data: {
@@ -480,7 +490,9 @@ describe('CoauthorsGraphComponent', () => {
         initNodes: jasmine.createSpy('initNodes'),
         initLinks: jasmine.createSpy('initLinks'),
         simulation: {
-          alpha: jasmine.createSpy('alpha').and.returnValue({ restart: jasmine.createSpy('restart') }),
+          alpha: jasmine
+            .createSpy('alpha')
+            .and.returnValue({ restart: jasmine.createSpy('restart') }),
         },
       },
       onResize: jasmine.createSpy('onResize'),
@@ -524,7 +536,8 @@ describe('CoauthorsGraphComponent', () => {
       const links: any[] = [];
       for (let i = 0; i < all.length; i++)
         for (let j = i + 1; j < all.length; j++)
-          if (complete || i === 0) links.push({ source: all[i], target: all[j], collabStrength: 1 });
+          if (complete || i === 0)
+            links.push({ source: all[i], target: all[j], collabStrength: 1 });
       return { data: { nodes: ids.map((id) => makeNode({ scopus_id: id })), links } };
     };
     const load = (info: CoauthorInfo) => {
@@ -540,14 +553,14 @@ describe('CoauthorsGraphComponent', () => {
       expect(component.d3Nodes.every((n) => n.showLabel)).toBeTrue();
     });
 
-    it('shrinks nodes, limits labels and filters links in a large dense network', () => {
+    it('shrinks nodes, labels everyone on the rings and filters links in a large dense network', () => {
       load(net(100, true));
       expect(component.scale).toBe('large');
       expect(component.linkMode).toBe('top');
       expect(component.allLinks.length).toBe(4950);
       expect(component.d3Links.length).toBeLessThan(400);
-      expect(component.d3Nodes.filter((n) => n.showLabel).length).toBe(16);
-      expect(component.d3Nodes.every((n) => n.r >= 6 && n.r <= 24)).toBeTrue();
+      expect(component.d3Nodes.filter((n) => n.showLabel).length).toBe(100);
+      expect(component.d3Nodes.every((n) => n.r >= 22 && n.r <= 40)).toBeTrue();
       expect(component.d3Nodes.find((n) => String(n.id) === '1')?.degree).toBe(99);
     });
 
@@ -640,16 +653,67 @@ describe('CoauthorsGraphComponent', () => {
       expect(component.d3Links.some((l) => l.color === '#2563eb')).toBeTrue();
     });
 
+    it('places every coauthor on a ring without overlapping', () => {
+      load(net(100, true));
+      const root = component.d3Nodes.find((n) => String(n.id) === '1')!;
+      const others = component.d3Nodes.filter((n) => n !== root);
+      expect(root.anchor).toBeUndefined();
+      expect(others.every((n) => !!n.anchor)).toBeTrue();
+      let min = Infinity;
+      for (let i = 0; i < others.length; i++)
+        for (let j = i + 1; j < others.length; j++)
+          min = Math.min(
+            min,
+            Math.hypot(
+              others[i].anchor!.x - others[j].anchor!.x,
+              others[i].anchor!.y - others[j].anchor!.y,
+            ),
+          );
+      expect(min).toBeGreaterThanOrEqual(2 * 28 + 4 - 1e-6);
+    });
+
+    it('bends links between coauthors through the central author', () => {
+      load(net(5, true));
+      const root = component.d3Nodes.find((n) => String(n.id) === '1');
+      const touchesRoot = (l: any) => String(l.source) === '1' || String(l.target) === '1';
+      expect(component.d3Links.filter(touchesRoot).every((l) => !l.curveVia)).toBeTrue();
+      expect(
+        component.d3Links.filter((l) => !touchesRoot(l)).every((l) => l.curveVia === root),
+      ).toBeTrue();
+    });
+
+    it('puts authors found by expanding on an outer ring', () => {
+      load(net(5, true));
+      authorServiceSpy.getCoauthorsById.and.returnValue(
+        of({
+          data: {
+            nodes: [makeNode({ scopus_id: '500' })],
+            links: [{ source: '2', target: '500', collabStrength: 1 }],
+          },
+        } as any),
+      );
+      component.expandGraph('2');
+      const r = (id: string) => {
+        const a = component.d3Nodes.find((n) => String(n.id) === id)!.anchor!;
+        return Math.hypot(a.x, a.y);
+      };
+      expect(r('500')).toBeGreaterThan(r('2'));
+    });
+
     it('uses readable names that keep surname particles', () => {
-      load({ data: { nodes: [makeNode({ first_name: 'Youszef', last_name: 'da Silva' })], links: [] } });
+      load({
+        data: { nodes: [makeNode({ first_name: 'Youszef', last_name: 'da Silva' })], links: [] },
+      });
       expect(component.d3Nodes.find((n) => String(n.id) === '2')?.label).toBe('Youszef da Silva');
     });
   });
 
   describe('readability helpers', () => {
-    it('draws every label below its circle, including the central author', () => {
+    it('draws every name inside its circle, fitted to two rows', () => {
       component.ngOnInit();
-      expect(component.d3Nodes.every((n) => n.labelBelow)).toBeTrue();
+      expect(component.d3Nodes.every((n) => !n.labelBelow && !!n.labelLines?.length)).toBeTrue();
+      const coauthor = component.d3Nodes.find((n) => String(n.id) === '2')!;
+      expect(coauthor.labelLines).toEqual(['Carl', 'Diaz']);
     });
 
     it('fits the graph to the view shortly after the layout changes', () => {

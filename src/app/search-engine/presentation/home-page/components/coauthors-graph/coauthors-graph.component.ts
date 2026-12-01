@@ -14,9 +14,12 @@ import {
   RawLink,
   SCALE_CONFIG,
   displayName,
+  fitLabel,
+  fitTransform,
+  nodeExtent,
   nodeRadius,
   pairKey,
-  pickLabelled,
+  ringLayout,
   scaleFor,
   selectVisibleLinks,
   tieWeight,
@@ -55,6 +58,8 @@ export class CoauthorsGraphComponent implements OnInit {
   // el subconjunto visible segun linkMode; grados y colaboradores salen de aqui.
   allLinks: RawLink[] = [];
   private allLinkKeys = new Set<string>();
+  // Quien trajo a cada autor al expandir: su anillo exterior se alinea con el padre
+  private parentOf = new Map<string, string>();
   private linkCache = new Map<string, Link>();
   scale: GraphScale = 'small';
   linkMode: LinkMode = 'all';
@@ -212,6 +217,10 @@ export class CoauthorsGraphComponent implements OnInit {
     return String(this.author.scopus_id);
   }
 
+  private get rootNode(): Node | undefined {
+    return this.d3Nodes.find((n) => String(n.id) === this.rootId);
+  }
+
   setLinkMode(mode: LinkMode) {
     this.userPickedMode = true;
     this.linkMode = mode;
@@ -246,22 +255,42 @@ export class CoauthorsGraphComponent implements OnInit {
       weights.set(id, id === rootId ? 0 : (rootWeights.get(id) ?? 1));
     });
     const maxWeight = Math.max(0, ...weights.values());
-    const labelled = pickLabelled(weights, rootId, cfg.labelLimit);
     const baseLabel = this.scale === 'small' ? 13 : 11;
+
+    // Anillos llenos alrededor del central: posiciones calculadas, sin solapes, y
+    // el nombre cabe dentro de cada circulo (ver ringLayout/fitLabel)
+    const placements = ringLayout(
+      this.d3Nodes
+        .filter((n) => String(n.id) !== rootId)
+        .map((n) => ({
+          id: String(n.id),
+          weight: weights.get(String(n.id)) ?? 1,
+          level: n.level ?? 1,
+          parentId: this.parentOf.get(String(n.id)) ?? null,
+        })),
+      this.allLinks,
+      {
+        nodeR: cfg.maxR,
+        rootR: cfg.rootR,
+        labelSize: baseLabel,
+        maxPerRing: Number.MAX_SAFE_INTEGER,
+        packed: true,
+        ringGap: 8,
+      },
+    );
 
     this.d3Nodes.forEach((node) => {
       const id = String(node.id);
       const isRoot = id === rootId;
       node.radius = isRoot ? cfg.rootR : nodeRadius(weights.get(id) ?? 1, maxWeight, cfg);
-      node.labelSize = baseLabel + (isRoot ? 2 : 0);
-      node.showLabel = labelled.has(id);
-      // Debajo del circulo: dentro no cabe un nombre completo ni siquiera en el central
-      node.labelBelow = true;
+      const fitted = fitLabel(node.label, node.radius, baseLabel + (isRoot ? 2 : 0));
+      node.labelLines = fitted.lines;
+      node.labelSize = fitted.size;
+      node.showLabel = true;
+      node.labelBelow = false;
+      const place = placements.get(id);
+      node.anchor = place ? { x: place.x, y: place.y } : undefined;
     });
-    // En SVG manda el orden del DOM: los nodos con etiqueta van al final para que
-    // ningun circulo tape su nombre. sort es estable y se hace en el mismo array
-    // (la simulacion guarda la referencia).
-    this.d3Nodes.sort((a, b) => Number(a.showLabel) - Number(b.showLabel));
 
     this.forces = {
       ...this.forces,
@@ -272,6 +301,8 @@ export class CoauthorsGraphComponent implements OnInit {
     };
     this.refreshLinks();
     this.graphComponent?.graph?.setForces?.(this.forces);
+    // Vuelve a fijar fx/fy desde los anchors (initSimulation los aplica)
+    this.graphComponent?.onResize?.();
     this.graphComponent?.refreshView();
     this.scheduleFit();
   }
@@ -311,6 +342,9 @@ export class CoauthorsGraphComponent implements OnInit {
         this.linkCache.set(keys[i], link);
       }
       link.width = 0.75 + 1.25 * (tieWeight(raw) / maxWeight);
+      // Enlaces entre coautores: curvos hacia el central para que no crucen el anillo
+      const touchesRoot = raw.source === this.rootId || raw.target === this.rootId;
+      link.curveVia = touchesRoot ? undefined : this.rootNode;
       const touchesPinned = pinned !== null && (raw.source === pinned || raw.target === pinned);
       link.color = touchesPinned ? HIGHLIGHT_COLOR : LINK_COLOR;
       link.opacity = touchesPinned ? 0.9 : pinned ? 0.06 : LINK_OPACITY[this.scale];
@@ -401,6 +435,7 @@ export class CoauthorsGraphComponent implements OnInit {
           if (this.getIndexByScopusId(nodeId) !== -1) return;
 
           addedNodes++;
+          this.parentOf.set(nodeId, id);
           this.apiNodes.push(apiNode);
           this.d3Nodes.push(
             new Node(
@@ -496,21 +531,24 @@ export class CoauthorsGraphComponent implements OnInit {
   private fitGraphToView(durationMs: number): void {
     const data = this.getSvgAndZoom();
     if (!data || !data.zoom) return;
-    const container = data.svgEl.querySelector('g.my-border') as SVGGraphicsElement | null;
-    if (!container) return;
-    const bbox = container.getBBox();
-    if (!bbox.width || !bbox.height) return;
+    // Con posiciones fijadas (anillos) la caja sale de los datos: el DOM puede no
+    // haber alcanzado aun las posiciones finales cuando salta el encuadre automatico
+    let ext = nodeExtent(this.d3Nodes);
+    if (!ext) {
+      const container = data.svgEl.querySelector('g.my-border') as SVGGraphicsElement | null;
+      if (!container) return;
+      const bbox = container.getBBox();
+      if (!bbox.width || !bbox.height) return;
+      ext = { minX: bbox.x, minY: bbox.y, maxX: bbox.x + bbox.width, maxY: bbox.y + bbox.height };
+    }
     const vw = data.svgEl.clientWidth || 800;
     const vh = data.svgEl.clientHeight || 600;
     const panelWidth = this.selectedNode ? Math.min(vw * 0.45, 384) : 0;
-    const effectiveWidth = Math.max(300, vw - panelWidth);
-    const scale = Math.min(Math.min(effectiveWidth / bbox.width, vh / bbox.height) * 0.9, 1.5);
-    const tx = effectiveWidth / 2 - scale * (bbox.x + bbox.width / 2);
-    const ty = vh / 2 - scale * (bbox.y + bbox.height / 2);
+    const { k, tx, ty } = fitTransform(ext, vw, vh, panelWidth);
     data.svg
       .transition()
       .duration(durationMs)
-      .call(data.zoom.transform, d3.zoomIdentity.translate(tx, ty).scale(scale));
+      .call(data.zoom.transform, d3.zoomIdentity.translate(tx, ty).scale(k));
   }
 
   // --- Seleccion de zona: arrastrar un rectangulo sobre el grafo y exportar solo ese recorte ---
