@@ -37,6 +37,12 @@ export class CorpusService {
     );
   }
 
+  suggestions(kind: 'author' | 'descriptor', q: string) {
+    return this.http.get<{ label: string; value: string }[]>(`${this.base}/corpus/filter-options`, {
+      params: { kind, q },
+    });
+  }
+
   descriptors(): Observable<DescriptorPage> {
     return this.http.get<DescriptorPage>(`${this.base}/corpus/descriptors`, {
       params: { limit: 10, offset: 0 },

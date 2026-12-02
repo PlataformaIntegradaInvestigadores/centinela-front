@@ -1,6 +1,10 @@
 <main class="mx-auto max-w-7xl p-6" aria-labelledby="models-heading">
-  <a routerLink="/research-analytics" class="underline">Volver al explorador documental</a>
   <h1 id="models-heading" class="text-3xl font-bold">Modelos NMF registrados</h1>
+  <nav class="tabline" aria-label="Herramientas del estudio">
+    <a routerLink="/research-analytics/lineage">Procedencia</a
+    ><a routerLink="/research-analytics/preparation">Calidad y preparación</a
+    ><a routerLink="/research-analytics/models" aria-current="page">Registro de modelos</a>
+  </nav>
   <p class="notice">
     Modelos registrados con su propósito técnico o de investigación. El registro no acredita por sí
     solo evaluación científica final ni aprobación académica.
@@ -11,13 +15,13 @@
       <p>{{ error }}</p>
       <button type="button" (click)="reload()">Reintentar</button>
     </div>
-    <section *ngIf="page as data" aria-labelledby="registered-heading">
+    <section class="panel" *ngIf="page as data" aria-labelledby="registered-heading">
       <h2 id="registered-heading">Modelos disponibles: {{ data.total }}</h2>
       <p *ngIf="!data.items.length" role="status">No hay modelos registrados en esta página.</p>
-      <ul>
-        <li *ngFor="let item of data.items" class="my-6">
-          <p>
-            Modelo: <code class="identifier">{{ item.model_id }}</code>
+      <ul class="plain-list">
+        <li *ngFor="let item of data.items">
+          <p [attr.id]="'registered-model-' + item.model_id">
+            <strong>Modelo temático NMF</strong> · {{ item.model_id | slice: 0 : 12 }}
           </p>
           <p>
             TF-IDF + NMF · {{ item.fit_document_count }} documentos de ajuste ·
@@ -26,15 +30,19 @@
           <button
             type="button"
             (click)="select(item.model_id)"
-            [attr.aria-label]="'Consultar modelo ' + item.model_id"
+            aria-label="Ver metadatos del modelo"
+            [attr.aria-describedby]="'registered-model-' + item.model_id"
           >
-            Ver metadatos
+            Ver metadatos del modelo
           </button>
         </li>
       </ul>
       <nav aria-label="Paginación de modelos" class="pagination">
         <button type="button" (click)="move(-1)" [disabled]="offset === 0">Anterior</button>
-        <span>Desde {{ data.total ? offset + 1 : 0 }} de {{ data.total }}</span>
+        <span
+          >{{ data.total ? offset + 1 : 0 }}–{{ offset + data.items.length }} de
+          {{ data.total }}</span
+        >
         <button type="button" (click)="move(1)" [disabled]="offset + data.limit >= data.total">
           Siguiente
         </button>
@@ -54,12 +62,6 @@
     <p *ngIf="detailState === 'error'" role="alert">{{ detailError }}</p>
     <ng-container *ngIf="detail as model">
       <p>
-        Identificador: <code class="identifier">{{ model.model_id }}</code>
-      </p>
-      <p>
-        Conjunto de origen: <code class="identifier">{{ model.workset_id }}</code>
-      </p>
-      <p>
         Documentos de ajuste: {{ model.fit_document_count }}. Evaluación científica final:
         pendiente.
       </p>
@@ -67,20 +69,29 @@
         Corte declarado: {{ model.cutoff || 'Sin corte temporal validado' }}. La disponibilidad
         histórica declarada no se verifica contra el origen en esta consulta.
       </p>
-      <h3>Configuración</h3>
-      <dl>
-        <ng-container *ngFor="let entry of model.configuration | keyvalue"
-          ><dt>{{ entry.key }}</dt>
-          <dd>{{ entry.value }}</dd></ng-container
-        >
-      </dl>
-      <h3>Versiones utilizadas</h3>
-      <dl>
-        <ng-container *ngFor="let entry of model.versions | keyvalue"
-          ><dt>{{ entry.key }}</dt>
-          <dd>{{ entry.value }}</dd></ng-container
-        >
-      </dl>
+      <details>
+        <summary>Configuración, versión y dependencias</summary>
+        <p>
+          Identificador: <code class="identifier">{{ model.model_id }}</code>
+        </p>
+        <p>
+          Conjunto de origen: <code class="identifier">{{ model.workset_id }}</code>
+        </p>
+        <h3>Configuración</h3>
+        <dl>
+          <ng-container *ngFor="let entry of model.configuration | keyvalue"
+            ><dt>{{ entry.key }}</dt>
+            <dd>{{ entry.value }}</dd></ng-container
+          >
+        </dl>
+        <h3>Versiones utilizadas</h3>
+        <dl>
+          <ng-container *ngFor="let entry of model.versions | keyvalue"
+            ><dt>{{ entry.key }}</dt>
+            <dd>{{ entry.value }}</dd></ng-container
+          >
+        </dl>
+      </details>
     </ng-container>
   </section>
 </main>

@@ -1,7 +1,11 @@
 <main class="mx-auto max-w-7xl p-6" aria-labelledby="preparation-heading">
-  <a routerLink="/research-analytics" class="underline">Volver al explorador documental</a>
-  <header class="my-6">
+  <header class="ra-title">
     <h1 id="preparation-heading" class="text-3xl font-bold">Calidad y preparación del corpus</h1>
+    <nav class="tabline" aria-label="Herramientas del estudio">
+      <a routerLink="/research-analytics/lineage">Procedencia</a
+      ><a routerLink="/research-analytics/preparation" aria-current="page">Calidad y preparación</a
+      ><a routerLink="/research-analytics/models">Registro de modelos</a>
+    </nav>
     <p class="notice">
       Preparación documental reproducible. Crear un conjunto no ejecuta entrenamiento ni constituye
       por sí solo una partición temporal final.
@@ -9,6 +13,7 @@
   </header>
 
   <section
+    class="panel"
     aria-labelledby="quality-heading"
     aria-live="polite"
     [attr.aria-busy]="qualityState === 'loading'"
@@ -42,30 +47,34 @@
         La coincidencia de título y resumen normalizados es una señal para revisión, no prueba que
         dos publicaciones sean iguales.
       </p>
-      <div
-        class="table-scroll"
-        tabindex="0"
-        role="region"
-        aria-label="Tabla de calidad desplazable"
-      >
-        <table>
-          <caption>
-            Longitud del resumen en tokens Unicode; no representa un análisis lingüístico aprendido
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Cantidad de tokens</th>
-              <th scope="col">Artículos</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let bucket of data.abstract_token_buckets | keyvalue">
-              <th scope="row">{{ tokenLabels[bucket.key] }}</th>
-              <td>{{ bucket.value | number }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <details>
+        <summary>Distribución de longitudes del resumen</summary>
+        <div
+          class="table-scroll"
+          tabindex="0"
+          role="region"
+          aria-label="Tabla de calidad desplazable"
+        >
+          <table>
+            <caption>
+              Longitud del resumen en tokens Unicode; no representa un análisis lingüístico
+              aprendido
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Cantidad de tokens</th>
+                <th scope="col">Artículos</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let bucket of data.abstract_token_buckets | keyvalue">
+                <th scope="row">{{ tokenLabels[bucket.key] }}</th>
+                <td>{{ bucket.value | number }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
       <p>
         Fechas con día 1: {{ data.dates.day_one | number }}. Fechas con 1 de enero:
         {{ data.dates.january_one | number }}. El segundo conteo está incluido en el primero.
@@ -78,15 +87,28 @@
         Idioma desconocido: {{ data.language.unknown | number }}; declarado en origen:
         {{ data.language.declared | number }}. No se ha ejecutado detección de idioma.
       </p>
-      <p>
-        Identidad del informe: <code class="identifier">{{ data.quality_id }}</code>
-      </p>
+      <div>
+        <details>
+          <summary>Identificador del informe</summary>
+          <code class="identifier">{{ data.quality_id }}</code>
+        </details>
+      </div>
     </ng-container>
   </section>
 
   <section class="my-6" aria-labelledby="configuration-heading">
     <h2 id="configuration-heading" class="text-xl font-bold">Configurar un conjunto documental</h2>
-    <form (ngSubmit)="preview()" class="filters" aria-label="Configurar preparación" #form="ngForm">
+    <p class="hint" *ngIf="quality?.preview_enabled === false">
+      Este entorno permite consultar el diagnóstico. La previsualización y el guardado se realizan
+      en el entorno local de preparación.
+    </p>
+    <form
+      *ngIf="quality?.preview_enabled !== false"
+      (ngSubmit)="preview()"
+      class="filters"
+      aria-label="Configurar preparación"
+      #form="ngForm"
+    >
       <label
         >Sin resumen<select
           name="missing_abstract"
@@ -110,7 +132,7 @@
         </select></label
       >
       <label
-        >Mínimo de tokens<input
+        >Longitud mínima (tokens)<input
           type="number"
           name="min_tokens"
           min="1"
@@ -147,8 +169,9 @@
       </button>
     </form>
     <p>
-      El mínimo se aplica al título y resumen combinados. Las repeticiones se resuelven por orden
-      estable del identificador, no por fecha de publicación.
+      Un token es una unidad de texto que cuenta el procesador. El mínimo se aplica al título y
+      resumen combinados. Las repeticiones se resuelven por orden estable del identificador, no por
+      fecha de publicación.
     </p>
   </section>
 
@@ -192,7 +215,7 @@
         *ngIf="state === 'preview'"
         type="button"
         (click)="create()"
-        [disabled]="busy || !data.counts.included"
+        [disabled]="busy || !data.counts.included || quality?.save_enabled === false"
       >
         Crear conjunto versionado
       </button>

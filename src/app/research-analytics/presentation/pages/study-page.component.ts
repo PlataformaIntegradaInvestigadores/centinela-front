@@ -1,15 +1,23 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import {
+  ChangeDetectorRef,
+  Component,
+  ElementRef,
+  OnDestroy,
+  OnInit,
+  ViewChild,
+} from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { Subject, of } from 'rxjs';
 import { catchError, switchMap, takeUntil, tap } from 'rxjs/operators';
 import { AnnualPoint, ExplainedForecast, ResearchStudy } from '../../domain/entities/study';
+import { integerParam, topicLabel, ViewState } from './view-state';
 import { StudyService } from '../../domain/services/study.service';
 
 @Component({
   selector: 'app-study-page',
   templateUrl: './study-page.component.html',
-  styleUrls: ['./corpus-page.component.css', './study-page.component.css'],
+  styleUrls: ['./study-page.component.css'],
 })
 export class StudyPageComponent implements OnInit, OnDestroy {
   data: ResearchStudy | null = null;
@@ -23,9 +31,35 @@ export class StudyPageComponent implements OnInit, OnDestroy {
   private readonly requests = new Subject<void>();
   private readonly destroyed = new Subject<void>();
 
+  readonly label = topicLabel;
+  readonly panels = [
+    { key: 'series', label: 'Evolución' },
+    { key: 'explanation', label: 'Explicación del pronóstico' },
+    { key: 'method', label: 'Método y evaluación' },
+  ];
+  panel = 'series';
+  inspected: number | null = null;
+  chartWidth = 760;
+  private observer?: ResizeObserver;
+  private requestedRelease?: string;
+  private params?: ParamMap;
+  private location = new ViewState(this.route, this.router);
+  @ViewChild('plot') set plot(el: ElementRef<HTMLElement> | undefined) {
+    this.observer?.disconnect();
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    this.observer = new ResizeObserver((entries) => {
+      const width = Math.max(232, Math.floor(entries[0].contentRect.width));
+      if (width === this.chartWidth) return;
+      this.chartWidth = width;
+      this.view?.detectChanges();
+    });
+    this.observer.observe(el.nativeElement);
+  }
   constructor(
     private readonly service: StudyService,
     private readonly route: ActivatedRoute,
+    private readonly router: Router,
+    private readonly view?: ChangeDetectorRef,
   ) {}
 
   ngOnInit(): void {
@@ -36,7 +70,7 @@ export class StudyPageComponent implements OnInit, OnDestroy {
           this.data = null;
         }),
         switchMap(() =>
-          this.service.load(this.route.snapshot.queryParamMap.get('release') || undefined).pipe(
+          this.service.load(this.requestedRelease).pipe(
             catchError((error: HttpErrorResponse) => {
               this.state = this.errorState(error.status);
               return of(null);
@@ -49,16 +83,57 @@ export class StudyPageComponent implements OnInit, OnDestroy {
         this.data = data;
         if (data) {
           this.state = 'ready';
-          const requestedTopic = this.route.snapshot.queryParamMap.get('topic');
-          this.topic =
-            data.topics.find((item) => item.topic_id === requestedTopic)?.topic_id ||
-            data.topics[0]?.topic_id ||
-            '';
-          this.resetRange();
-          this.changeTopic();
+          this.readSelection();
+          if (!this.requestedRelease && data.storage_lineage) {
+            this.requestedRelease = data.storage_lineage.release_id;
+            this.sync(true);
+          }
         }
       });
-    this.reload();
+    this.location.listen((p) => {
+      this.params = p;
+      const id = p.get('release') || undefined;
+      if (id !== this.requestedRelease || !this.data) {
+        this.requestedRelease = id;
+        this.reload();
+      } else this.readSelection();
+    });
+  }
+  private readSelection(): void {
+    const p = this.params;
+    if (!this.data || !p) return;
+    this.topic =
+      this.data.topics.find((t) => t.topic_id === p.get('topic'))?.topic_id ||
+      this.data.topics[0]?.topic_id ||
+      '';
+    this.panel = this.panels.find((t) => t.key === p.get('view'))?.key || 'series';
+    this.fromYear = integerParam(p.get('from'), 1, 9999);
+    this.toYear = integerParam(p.get('to'), 1, 9999);
+    this.visibleRange = null;
+    this.rangeError = '';
+    this.inspected = null;
+    if (this.fromYear !== null || this.toYear !== null) this.applyRange(false);
+    this.explanationYear =
+      this.explanationOptions.find((x) => x.year === Number(p.get('explain')))?.year ||
+      this.forecast?.year ||
+      0;
+  }
+  sync(replace = false): void {
+    this.location.write(
+      {
+        release: this.requestedRelease,
+        topic: this.topic,
+        view: this.panel === 'series' ? null : this.panel,
+        from: this.visibleRange?.from,
+        to: this.visibleRange?.to,
+        explain: this.panel === 'explanation' ? this.explanationYear : null,
+      },
+      replace,
+    );
+  }
+  openPanel(key: string): void {
+    this.panel = key;
+    this.sync();
   }
   reload(): void {
     this.requests.next();
@@ -68,7 +143,7 @@ export class StudyPageComponent implements OnInit, OnDestroy {
     if (status === 403) return 'forbidden';
     return [404, 503].includes(status) ? 'unavailable' : 'error';
   }
-  applyRange(): void {
+  applyRange(write = true): void {
     const from = this.fromYear ?? this.data?.protocol.start_year;
     const to = this.toYear ?? this.data?.protocol.test_end;
     if (
@@ -83,14 +158,20 @@ export class StudyPageComponent implements OnInit, OnDestroy {
     }
     this.rangeError = '';
     this.visibleRange = { from, to };
+    this.inspected = null;
+    if (write) this.sync();
   }
   resetRange(): void {
     this.fromYear = this.toYear = null;
     this.rangeError = '';
     this.visibleRange = null;
+    this.inspected = null;
+    this.sync();
   }
   changeTopic(): void {
     this.explanationYear = this.forecast?.year || 0;
+    this.inspected = null;
+    this.sync();
   }
   get points(): AnnualPoint[] {
     const points = this.data?.series[this.topic] || [];
@@ -136,15 +217,53 @@ export class StudyPageComponent implements OnInit, OnDestroy {
   x(year: number): number {
     const start = this.points[0]?.year || year;
     const end = this.visibleForecast?.year || this.points[this.points.length - 1]?.year || year;
-    return 40 + ((year - start) * 700) / Math.max(1, end - start);
+    return 46 + ((year - start) * (this.chartWidth - 75)) / Math.max(1, end - start);
   }
   y(value: number): number {
-    const maximum = Math.max(
+    return 202 - (value * 165) / this.ceiling;
+  }
+  get ceiling(): number {
+    const peak = Math.max(
       1,
-      ...this.points.map((p) => p.count),
-      this.visibleForecast?.prediction || 0,
+      ...(this.data?.series[this.topic] || []).map((p) => p.count),
+      this.forecast?.prediction || 0,
+      this.forecast?.baseline_last_value || 0,
     );
-    return 240 - (value * 200) / maximum;
+    const magnitude = 10 ** Math.floor(Math.log10(peak));
+    const step = [1, 2, 4, 5, 8, 10].find((n) => n * magnitude >= peak) || 10;
+    return Math.max(4, step * magnitude);
+  }
+  get ticksY(): number[] {
+    return [0, 0.25, 0.5, 0.75, 1].map((n) => n * this.ceiling);
+  }
+  get ticksX(): number[] {
+    const years = this.points.map((p) => p.year);
+    if (this.visibleForecast) years.push(this.visibleForecast.year);
+    const slots = Math.max(2, Math.floor((this.chartWidth - 60) / 70));
+    if (years.length <= slots) return years;
+    return Array.from(
+      { length: slots },
+      (_, i) => years[Math.round((i * (years.length - 1)) / (slots - 1))],
+    );
+  }
+  get selectedPoint() {
+    return (
+      this.points.find((p) => p.year === this.inspected) || this.points[this.points.length - 1]
+    );
+  }
+  get globalFeatures() {
+    return [...(this.data?.prediction.global_explanation.features || [])].sort(
+      (a, b) => b.mean_absolute_attribution - a.mean_absolute_attribution,
+    );
+  }
+  get contributionMax(): number {
+    return Math.max(
+      Number.EPSILON,
+      ...(this.explained?.explanation.contributions || []).map(Math.abs),
+    );
+  }
+  metricWidth(value: number, reference: number): number {
+    return (100 * value) / Math.max(value, reference, Number.EPSILON);
   }
   get observedLine(): string {
     return this.points.map((p) => `${this.x(p.year)},${this.y(p.count)}`).join(' ');
@@ -163,6 +282,8 @@ export class StudyPageComponent implements OnInit, OnDestroy {
       : '';
   }
   ngOnDestroy(): void {
+    this.observer?.disconnect();
+    this.location.destroy();
     this.destroyed.next();
     this.destroyed.complete();
     this.requests.complete();

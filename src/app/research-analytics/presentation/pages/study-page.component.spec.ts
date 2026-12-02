@@ -200,6 +200,20 @@ describe('StudyPageComponent', () => {
     expect(page.visibleForecast?.year).toBe(2022);
     expect(service.load.calls.count()).toBe(1);
   });
+  it('retains the full-topic scale including a higher comparison value when filtering years', () => {
+    const response = study();
+    response.prediction.forecasts[0].baseline_last_value = 84;
+    service.load.and.returnValue(of(response));
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    const max = page.ceiling;
+    expect(max).toBeGreaterThanOrEqual(84);
+    page.fromYear = 2020;
+    page.toYear = 2020;
+    page.applyRange();
+    expect(page.ceiling).toBe(max);
+    expect(page.ticksX).toEqual([2020]);
+  });
   it('distinguishes session, permission and unavailable release errors', () => {
     for (const [status, state] of [
       [401, 'unauthorized'],

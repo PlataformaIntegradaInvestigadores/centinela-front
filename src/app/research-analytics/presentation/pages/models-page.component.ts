@@ -1,5 +1,7 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
+import { ActivatedRoute, Router } from '@angular/router';
+import { ViewState, integerParam } from './view-state';
 import { Subject, of } from 'rxjs';
 import { catchError, switchMap, takeUntil, tap } from 'rxjs/operators';
 import { ModelPage, ModelSummary, ModelsService } from '../../domain/services/models.service';
@@ -7,7 +9,6 @@ import { ModelPage, ModelSummary, ModelsService } from '../../domain/services/mo
 @Component({
   selector: 'app-models-page',
   templateUrl: './models-page.component.html',
-  styleUrls: ['./corpus-page.component.css'],
 })
 export class ModelsPageComponent implements OnInit, OnDestroy {
   page: ModelPage | null = null;
@@ -20,7 +21,13 @@ export class ModelsPageComponent implements OnInit, OnDestroy {
   private readonly pages = new Subject<number>();
   private readonly selections = new Subject<string | null>();
   private readonly destroyed = new Subject<void>();
-  constructor(private readonly service: ModelsService) {}
+  private selected = '';
+  private location = new ViewState(this.route, this.router);
+  constructor(
+    private readonly service: ModelsService,
+    private route: ActivatedRoute,
+    private router: Router,
+  ) {}
   ngOnInit(): void {
     this.pages
       .pipe(
@@ -28,7 +35,7 @@ export class ModelsPageComponent implements OnInit, OnDestroy {
           this.state = 'loading';
           this.error = '';
           this.page = null;
-          this.select(null);
+          this.selections.next(null);
         }),
         switchMap((offset) =>
           this.service.list(offset).pipe(
@@ -43,6 +50,7 @@ export class ModelsPageComponent implements OnInit, OnDestroy {
       .subscribe((page) => {
         this.page = page;
         this.state = page ? 'ready' : 'error';
+        if (page && this.selected) this.selections.next(this.selected);
       });
     this.selections
       .pipe(
@@ -67,9 +75,14 @@ export class ModelsPageComponent implements OnInit, OnDestroy {
         this.detail = detail;
         if (this.detailState !== 'idle') this.detailState = detail ? 'ready' : 'error';
       });
-    this.reload();
+    this.location.listen((p) => {
+      this.offset = integerParam(p.get('offset'), 0, 1000000) || 0;
+      this.selected = p.get('model') || '';
+      this.pages.next(this.offset);
+    });
   }
   reload(): void {
+    if (this.selected) this.select(null);
     this.pages.next(this.offset);
   }
   move(direction: number): void {
@@ -77,16 +90,23 @@ export class ModelsPageComponent implements OnInit, OnDestroy {
     const next = this.offset + direction * this.page.limit;
     if (next < 0 || next >= this.page.total) return;
     this.offset = next;
+    this.selected = '';
+    this.location.write({ offset: next || null });
     this.reload();
   }
   select(id: string | null): void {
+    this.selected = id || '';
+    this.location.write({ offset: this.offset || null, model: id });
     this.selections.next(id);
   }
   ngOnDestroy(): void {
+    this.location.destroy();
     this.destroyed.next();
     this.destroyed.complete();
   }
   private message(error: HttpErrorResponse): string {
+    if (error.status === 401) return 'Inicia sesión en Centinela para consultar el registro.';
+    if (error.status === 403) return 'Solicita permiso de lectura al responsable del módulo.';
     if (error.status === 409)
       return 'El modelo no superó la verificación de integridad. No se mostrará su contenido.';
     if (error.status === 404) return 'El modelo solicitado no existe.';

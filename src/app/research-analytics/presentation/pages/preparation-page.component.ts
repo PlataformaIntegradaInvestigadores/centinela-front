@@ -17,7 +17,6 @@ type Action =
 @Component({
   selector: 'app-preparation-page',
   templateUrl: './preparation-page.component.html',
-  styleUrls: ['./corpus-page.component.css'],
 })
 export class PreparationPageComponent implements OnInit, OnDestroy {
   configuration: PreparationConfiguration = {

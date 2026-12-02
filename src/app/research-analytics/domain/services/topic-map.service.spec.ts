@@ -12,9 +12,10 @@ describe('TopicMapService', () => {
   });
   afterEach(() => http.verify());
   it('sends the selected years and threshold without a training request', () => {
-    service.map('2016', '2018', 0.3).subscribe();
+    service.map('2016', '2018', 0.3, 'study-release').subscribe();
     const request = http.expectOne((r) => r.url.endsWith('/topic-map'));
     expect(request.request.method).toBe('GET');
+    expect(request.request.params.get('release_id')).toBe('study-release');
     expect(request.request.params.get('start_year')).toBe('2016');
     expect(request.request.params.get('end_year')).toBe('2018');
     expect(request.request.params.get('threshold')).toBe('0.3');

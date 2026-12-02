@@ -1,5 +1,7 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
+import { ActivatedRoute, Router } from '@angular/router';
+import { ViewState } from './view-state';
 import { Subject, of } from 'rxjs';
 import { catchError, switchMap, takeUntil, tap } from 'rxjs/operators';
 import { LayerRelease } from '../../domain/entities/lineage';
@@ -8,7 +10,6 @@ import { LineageService } from '../../domain/services/lineage.service';
 @Component({
   selector: 'app-lineage-page',
   templateUrl: './lineage-page.component.html',
-  styleUrls: ['./corpus-page.component.css'],
 })
 export class LineagePageComponent implements OnInit, OnDestroy {
   data: LayerRelease | null = null;
@@ -16,7 +17,30 @@ export class LineagePageComponent implements OnInit, OnDestroy {
   private readonly requests = new Subject<void>();
   private readonly destroyed = new Subject<void>();
 
-  constructor(private readonly service: LineageService) {}
+  versions: { release_id: string; published_at: string }[] = [];
+  historyStatus = '';
+  selected = '';
+  private location = new ViewState(this.route, this.router);
+  constructor(
+    private readonly service: LineageService,
+    private route: ActivatedRoute,
+    private router: Router,
+  ) {}
+  choose(id: string): void {
+    this.selected = id;
+    this.location.write({ release: id });
+    this.reload();
+  }
+  get groups() {
+    const tables = this.tables;
+    return ['bronze', 'silver', 'gold', 'models'].map((key) => ({
+      key,
+      label: this.layerName(key),
+      n:
+        tables.filter(([, v]) => v.layer === key).length +
+        Object.values(this.data?.blobs || {}).filter((v) => v.layer === key).length,
+    }));
+  }
   ngOnInit(): void {
     this.requests
       .pipe(
@@ -25,7 +49,7 @@ export class LineagePageComponent implements OnInit, OnDestroy {
           this.data = null;
         }),
         switchMap(() =>
-          this.service.current().pipe(
+          (this.selected ? this.service.release(this.selected) : this.service.current()).pipe(
             catchError((error: HttpErrorResponse) => {
               this.state =
                 error.status === 401
@@ -43,9 +67,28 @@ export class LineagePageComponent implements OnInit, OnDestroy {
       )
       .subscribe((data) => {
         this.data = data;
-        if (data) this.state = 'ready';
+        if (data) {
+          this.state = 'ready';
+          if (!this.selected) {
+            this.selected = data.release_id;
+            this.location.write({ release: this.selected }, true);
+          }
+        }
       });
-    this.reload();
+    this.service
+      .history()
+      .pipe(
+        catchError(() => {
+          this.historyStatus = 'El historial de versiones no está disponible.';
+          return of({ items: [] });
+        }),
+        takeUntil(this.destroyed),
+      )
+      .subscribe((h) => (this.versions = [...h.items].reverse()));
+    this.location.listen((p) => {
+      this.selected = p.get('release') || '';
+      this.reload();
+    });
   }
   reload(): void {
     this.requests.next();
@@ -66,6 +109,7 @@ export class LineagePageComponent implements OnInit, OnDestroy {
     return labels[layer] || layer;
   }
   ngOnDestroy(): void {
+    this.location.destroy();
     this.destroyed.next();
     this.destroyed.complete();
   }

@@ -25,9 +25,11 @@ export interface TopicDocuments {
 @Injectable({ providedIn: 'root' })
 export class TopicMapService {
   constructor(private readonly http: HttpClient) {}
-  map(start: string, end: string, threshold: number) {
+  map(start: string, end: string, threshold: number, release?: string) {
+    let params = this.filters(start, end).set('threshold', threshold);
+    if (release) params = params.set('release_id', release);
     return this.http.get<TopicMap>(`${environment.apiAnalytics}/topic-map`, {
-      params: this.filters(start, end).set('threshold', threshold),
+      params,
     });
   }
   documents(map: TopicMap, topic: string, start: string, end: string, offset: number) {
