@@ -1,0 +1,117 @@
+<main aria-labelledby="overview-title">
+  <div class="ra-title">
+    <h1 id="overview-title">Panorama de la investigación</h1>
+    <p>
+      Explora la producción científica del corpus, sus temas y su evolución por año de publicación.
+    </p>
+  </div>
+  <p *ngIf="loading" role="status">Consultando el estudio…</p>
+  <div *ngIf="error" class="notice" role="alert">
+    <p>
+      {{
+        error === 401
+          ? 'Inicia sesión en Centinela para consultar el estudio.'
+          : error === 403
+            ? 'Solicita al responsable del módulo acceso de lectura para tu cuenta.'
+            : 'No se pudo abrir esta versión del estudio.'
+      }}
+    </p>
+    <a *ngIf="error === 401" routerLink="/home">Ir a Centinela</a
+    ><button *ngIf="error !== 401 && error !== 403" (click)="reload()">Reintentar</button>
+  </div>
+  <ng-container *ngIf="study as s"
+    ><div class="ra-overview-grid">
+      <section class="ra-hero">
+        <h2>Producción por año</h2>
+        <p>Documentos preparados en el periodo del estudio</p>
+        <strong class="ra-hero-number">{{ s.preparation.included | number }}</strong>
+        <figure *ngIf="years.length">
+          <div class="ra-columns" aria-hidden="true">
+            <span
+              *ngFor="let p of years"
+              [style.height.%]="(100 * p.denominator) / peak"
+              [title]="p.year + ' · ' + p.denominator"
+            ></span>
+          </div>
+          <figcaption>
+            {{ years[0].year }} <span>Año de publicación</span> {{ years[years.length - 1].year }}
+          </figcaption>
+        </figure>
+        <details>
+          <summary>Ver cifras por año</summary>
+          <div
+            class="table-scroll"
+            tabindex="0"
+            role="region"
+            aria-label="Documentos preparados por año"
+          >
+            <table>
+              <thead>
+                <tr>
+                  <th>Año</th>
+                  <th>Documentos</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let p of years">
+                  <th scope="row">{{ p.year }}</th>
+                  <td>{{ p.denominator | number }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+      <section class="ra-scope">
+        <h2>Alcance del estudio</h2>
+        <dl>
+          <div>
+            <dt>Artículos de origen</dt>
+            <dd>{{ s.source_articles | number }}</dd>
+          </div>
+          <div>
+            <dt>Temas identificados</dt>
+            <dd>{{ s.topics.length }}</dd>
+          </div>
+          <div>
+            <dt>Último año observado</dt>
+            <dd>{{ s.protocol.test_end }}</dd>
+          </div>
+        </dl>
+        <a
+          routerLink="/research-analytics/lineage"
+          [queryParams]="{ release: s.storage_lineage?.release_id }"
+          >Consultar procedencia</a
+        >
+      </section>
+    </div>
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h2>Temas del corpus</h2>
+          <p>
+            Documentos asignados a cada tema durante el periodo observado. Selecciona uno para
+            explorar su evolución.
+          </p>
+        </div>
+        <a
+          class="secondary"
+          routerLink="/research-analytics/map"
+          [queryParams]="{ release: s.storage_lineage?.release_id }"
+          >Abrir mapa temático</a
+        >
+      </div>
+      <div class="ra-ranks" *ngIf="ranking as rows">
+        <a
+          *ngFor="let t of rows"
+          routerLink="/research-analytics/study"
+          [queryParams]="{ release: s.storage_lineage?.release_id, topic: t.topic_id }"
+          ><span>{{ label(t) }}</span
+          ><span class="ra-meter" aria-hidden="true"
+            ><i [style.width.%]="(100 * t.count) / (rows[0]?.count || 1)"></i></span
+          ><strong>{{ t.count | number }}</strong
+          ><i class="fa-solid fa-chevron-right" aria-hidden="true"></i
+        ></a>
+      </div></section
+  ></ng-container>
+</main>

@@ -17,7 +17,6 @@ type Action =
 @Component({
   selector: 'app-preparation-page',
   templateUrl: './preparation-page.component.html',
-  styleUrls: ['./corpus-page.component.css'],
 })
 export class PreparationPageComponent implements OnInit, OnDestroy {
   configuration: PreparationConfiguration = {
@@ -91,6 +90,18 @@ export class PreparationPageComponent implements OnInit, OnDestroy {
       .subscribe((report) => {
         this.quality = report;
         this.qualityState = report ? 'ready' : 'error';
+        if (report && !this.result) {
+          const years = Object.keys(report.dates.articles_by_year)
+            .map(Number)
+            .sort((a, b) => a - b);
+          if (years.length) {
+            this.configuration = {
+              ...this.configuration,
+              start_year: years[0],
+              end_year: years[years.length - 1],
+            };
+          }
+        }
       });
     this.actions
       .pipe(
