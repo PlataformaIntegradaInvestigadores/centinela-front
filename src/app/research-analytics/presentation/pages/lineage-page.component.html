@@ -1,0 +1,134 @@
+<main class="mx-auto max-w-7xl p-6" aria-labelledby="lineage-heading">
+  <div class="ra-title">
+    <h1 id="lineage-heading">Datos del estudio</h1>
+    <p>Sigue el recorrido desde los archivos de origen hasta los resultados publicados.</p>
+  </div>
+  <nav class="tabline" aria-label="Herramientas del estudio">
+    <a routerLink="/research-analytics/lineage" queryParamsHandling="preserve" aria-current="page"
+      >Procedencia</a
+    ><a routerLink="/research-analytics/preparation">Calidad y preparación</a
+    ><a routerLink="/research-analytics/models">Registro de modelos</a>
+  </nav>
+  <section class="panel">
+    <h2>Versión de datos</h2>
+    <label *ngIf="versions.length"
+      >Publicación consultada<select
+        #version
+        name="release"
+        [value]="selected"
+        (change)="choose(version.value)"
+      >
+        <option
+          *ngFor="let v of versions"
+          [value]="v.release_id"
+          [selected]="v.release_id === selected"
+        >
+          {{ v.published_at | date: 'medium' }} · {{ v.release_id | slice: 0 : 12 }}
+        </option>
+      </select></label
+    >
+    <p *ngIf="historyStatus">{{ historyStatus }}</p>
+    <div aria-live="polite" [attr.aria-busy]="state === 'loading'">
+      <p *ngIf="state === 'loading'" role="status">Consultando la versión publicada…</p>
+      <p *ngIf="state === 'unauthenticated'" role="alert">
+        Inicia sesión en Centinela para consultar estos datos.
+        <a routerLink="/home">Ir a Centinela</a>
+      </p>
+      <p *ngIf="state === 'forbidden'" role="alert">
+        Solicita permiso de lectura al responsable del módulo para consultar esta versión.
+      </p>
+      <p *ngIf="state === 'empty'">No hay una versión de datos publicada.</p>
+      <div *ngIf="state === 'error'" role="alert">
+        <p>No se pudo consultar la procedencia del estudio.</p>
+        <button type="button" (click)="reload()">Reintentar</button>
+      </div>
+    </div>
+  </section>
+  <ng-container *ngIf="data as release">
+    <p *ngIf="!release.distributed_lakehouse_verified" class="notice">
+      Versión local de investigación. La infraestructura institucional del Lakehouse sigue pendiente
+      de verificación.
+    </p>
+    <section class="panel">
+      <h2>Recorrido de los datos</h2>
+      <ol class="layers">
+        <li *ngFor="let g of groups">
+          <strong>{{ g.label }}</strong
+          ><span>{{ g.n | number }} objetos publicados</span>
+        </li>
+      </ol>
+      <a
+        class="action"
+        routerLink="/research-analytics/study"
+        [queryParams]="{ release: release.release_id }"
+        >Explorar esta versión del estudio</a
+      >
+      <details>
+        <summary>Identificadores de esta publicación</summary>
+        <dl>
+          <dt>Identificador</dt>
+          <dd class="break-all">
+            <code>{{ release.release_id }}</code>
+          </dd>
+          <dt>Publicada</dt>
+          <dd>{{ release.published_at | date: 'medium' }}</dd>
+          <dt>Corpus</dt>
+          <dd class="break-all">{{ release.lineage.dataset }}</dd>
+          <dt>Ejecución del estudio</dt>
+          <dd class="break-all">
+            <code>{{ release.lineage.study_run_id }}</code>
+          </dd>
+          <dt>Ejecución de la revisión</dt>
+          <dd class="break-all">
+            <code>{{ release.lineage.review_run_id }}</code>
+          </dd>
+        </dl>
+      </details>
+    </section>
+    <section aria-labelledby="layers-heading" class="my-6">
+      <h2 id="layers-heading">Capas publicadas</h2>
+      <details>
+        <summary>Consultar tablas y filas de cada capa</summary>
+        <div class="table-scroll" role="region" tabindex="0" aria-label="Tablas de la versión">
+          <table class="w-full text-left">
+            <caption>
+              Tablas de la versión actual; los conteos no acreditan cobertura completa del universo
+              científico.
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Tabla</th>
+                <th scope="col">Capa</th>
+                <th scope="col">Registros</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let entry of tables">
+                <th scope="row">{{ entry[0] }}</th>
+                <td>{{ layerName(entry[1].layer) }}</td>
+                <td>{{ entry[1].rows | number }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+    <details>
+      <summary>Fuentes y trazabilidad</summary>
+      <ul>
+        <li *ngFor="let source of sources">{{ source }}</li>
+      </ul>
+      <p>
+        Los originales se conservan. Las relaciones depuradas, textos preparados, modelos y
+        resultados tienen versiones asociadas.
+      </p>
+      <p class="break-all">
+        SHA256 del plan firmado: <code>{{ release.lineage.signed_plan_sha256 }}</code>
+      </p>
+      <p>
+        Los años son retrospectivos por publicación; las fechas históricas de incorporación siguen
+        sin conocerse.
+      </p>
+    </details>
+  </ng-container>
+</main>

@@ -1,201 +1,203 @@
-<main class="mx-auto max-w-7xl p-6" aria-labelledby="corpus-heading">
-  <a routerLink="/home" class="underline">Volver a Centinela</a>
-  <p>
-    <a routerLink="/research-analytics/models" class="underline"
-      >Consultar modelos NMF registrados</a
-    >
-  </p>
-  <p>
-    <a routerLink="/research-analytics/preparation" class="underline"
-      >Calidad y preparación del corpus</a
-    >
-  </p>
-  <header class="my-6">
-    <h1 id="corpus-heading" class="text-3xl font-bold">Analítica de la producción científica</h1>
-    <p class="mt-2">Exploración del corpus de desarrollo</p>
-    <p class="notice">
-      Cobertura y precisión de fechas pendientes de confirmación. Estos datos describen la
-      instantánea disponible.
+<main aria-labelledby="documents-title">
+  <div class="ra-title">
+    <h1 id="documents-title">Documentos de la producción científica</h1>
+    <p>
+      Consulta artículos de la instantánea documental y abre sus títulos, resúmenes y descriptores
+      de origen.
     </p>
-  </header>
-
-  <form (ngSubmit)="applyFilters()" class="filters" aria-label="Filtrar artículos">
-    <label
-      >Año<select name="year" [(ngModel)]="year">
-        <option value="">Todos</option>
-        <option *ngFor="let value of years" [value]="value">{{ value }}</option>
-      </select></label
-    >
-    <label
-      >Resumen<select name="abstract" [(ngModel)]="abstract">
-        <option value="all">Todos</option>
-        <option value="present">Disponible</option>
-        <option value="missing">Ausente</option>
-      </select></label
-    >
-    <label
-      >Identificador de autor<input name="author" [(ngModel)]="author" maxlength="256"
-    /></label>
-    <label
-      >Descriptor exacto<input name="descriptor" [(ngModel)]="descriptor" maxlength="256"
-    /></label>
-    <button type="submit" [disabled]="state === 'loading'">Aplicar filtros</button>
-  </form>
-
-  <div aria-live="polite" [attr.aria-busy]="state === 'loading'">
-    <p *ngIf="state === 'loading'" role="status">Consultando corpus…</p>
-    <div *ngIf="state === 'error'" role="alert" class="notice">
-      <p>{{ error }}</p>
-      <button type="button" (click)="reload()">Reintentar</button>
-    </div>
-    <section *ngIf="summary as data" aria-labelledby="summary-heading" class="my-6">
-      <h2 id="summary-heading" class="text-xl font-bold">Cobertura documental de la instantánea</h2>
-      <dl class="metrics">
-        <div>
-          <dt>Artículos</dt>
-          <dd>{{ data.diagnostics.articles | number }}</dd>
-        </div>
-        <div>
-          <dt>Sin resumen</dt>
-          <dd>{{ data.diagnostics.missing_abstracts | number }}</dd>
-        </div>
-        <div>
-          <dt>Modelos y explicaciones</dt>
-          <dd>En proceso</dd>
-        </div>
-      </dl>
-      <p>
-        Las cifras anuales son descriptivas. No representan pronósticos ni una cobertura completa
-        verificada.
-      </p>
-      <table>
-        <caption>
-          Artículos por año en la instantánea
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">Año</th>
-            <th scope="col">Artículos</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let value of years">
-            <th scope="row">{{ value }}</th>
-            <td>{{ data.diagnostics.articles_by_year[value] | number }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
-    <p *ngIf="state === 'empty'" role="status">No hay artículos para estos filtros.</p>
-    <section *ngIf="page as data" aria-labelledby="articles-heading">
-      <h2 id="articles-heading" class="text-xl font-bold">
-        Artículos encontrados: {{ data.total | number }}
-      </h2>
-      <div
-        class="table-scroll"
-        tabindex="0"
-        role="region"
-        aria-label="Tabla de artículos desplazable"
+  </div>
+  <section class="panel">
+    <h2>Buscar documentos</h2>
+    <form class="filters" aria-label="Filtrar artículos" (ngSubmit)="applyFilters()">
+      <label
+        >Año<select name="year" [(ngModel)]="year">
+          <option value="">Todos los años</option>
+          <option *ngFor="let y of years" [value]="y">{{ y }}</option>
+        </select></label
       >
-        <table *ngIf="data.items.length">
-          <caption>
-            Resultados de la consulta documental
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Título</th>
-              <th scope="col">Fecha declarada</th>
-              <th scope="col">Resumen</th>
-              <th scope="col">Autores</th>
-              <th scope="col">Descriptores</th>
-              <th scope="col">Consulta</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let article of data.items">
-              <th scope="row">{{ article.title }}</th>
-              <td>{{ article.publication_date }}</td>
-              <td>{{ article.has_abstract ? 'Disponible' : 'Ausente' }}</td>
-              <td>{{ article.author_count }}</td>
-              <td>{{ article.descriptor_count }}</td>
-              <td>
-                <button
-                  type="button"
-                  (click)="select(article.article_id)"
-                  [attr.aria-label]="'Consultar ' + article.title"
-                >
-                  Ver documento
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+      <label
+        >Resumen<select name="summary" [(ngModel)]="abstract">
+          <option value="all">Todos</option>
+          <option value="present">Con resumen</option>
+          <option value="missing">Sin resumen</option>
+        </select></label
+      >
+      <label
+        >Autor<input
+          name="author"
+          autocomplete="off"
+          maxlength="120"
+          [ngModel]="authorLabel"
+          (ngModelChange)="lookup('author', $event)"
+          placeholder="Nombre o identificador…"
+          aria-describedby="author-hint"
+      /></label>
+      <label
+        >Descriptor<input
+          name="descriptor"
+          autocomplete="off"
+          maxlength="120"
+          [(ngModel)]="descriptor"
+          (ngModelChange)="lookup('descriptor', $event)"
+          placeholder="Palabra clave…"
+      /></label>
+      <button type="submit">Aplicar filtros</button
+      ><button class="secondary" type="button" (click)="reset()">Restablecer</button>
+    </form>
+    <p class="hint" id="author-hint">
+      Escribe al menos dos caracteres para buscar sugerencias. Los descriptores se filtran por su
+      valor exacto.
+    </p>
+    <div *ngFor="let kind of ['author', 'descriptor']" aria-live="polite">
+      <ng-container *ngIf="kind === 'author' || kind === 'descriptor'"
+        ><p *ngIf="lookupMessage[kind]" role="status">{{ lookupMessage[kind] }}</p>
+        <div class="suggestions" *ngIf="options[kind].length">
+          <strong>{{
+            kind === 'author' ? 'Autores encontrados' : 'Descriptores encontrados'
+          }}</strong
+          ><button
+            type="button"
+            class="secondary"
+            *ngFor="let o of options[kind]"
+            (click)="choose(kind, o)"
+          >
+            {{ o.label }}
+            <small *ngIf="kind === 'author' && o.label !== o.value">({{ o.value }})</small>
+          </button>
+        </div></ng-container
+      >
+    </div>
+  </section>
+  <p *ngIf="state === 'loading'" role="status">Consultando documentos…</p>
+  <div *ngIf="state === 'error'" role="alert">
+    <p>{{ error }}</p>
+    <a *ngIf="accessStatus === 401" routerLink="/home">Ir a Centinela</a
+    ><button *ngIf="accessStatus !== 401 && accessStatus !== 403" (click)="reload()">
+      Reintentar
+    </button>
+  </div>
+  <div class="split" *ngIf="page as results">
+    <section class="panel">
+      <div class="section-head">
+        <h2 tabindex="-1" #resultsTitle>Artículos encontrados: {{ results.total | number }}</h2>
+        <label
+          >Por página<select name="size" [(ngModel)]="size" (ngModelChange)="applyFilters()">
+            <option *ngFor="let n of [10, 20, 50]" [ngValue]="n">{{ n }}</option>
+          </select></label
+        >
       </div>
-      <nav aria-label="Paginación de artículos" class="pagination">
-        <button type="button" (click)="move(-1)" [disabled]="query.offset === 0">Anterior</button
-        ><span>Desde {{ data.total ? query.offset + 1 : 0 }} de {{ data.total | number }}</span
+      <p *ngIf="!results.items.length" role="status">
+        No hay artículos que coincidan con los filtros. Prueba otro año o restablece la búsqueda.
+      </p>
+      <ol class="doc-list" aria-label="Artículos encontrados">
+        <li *ngFor="let item of results.items">
+          <button
+            type="button"
+            #trigger
+            (click)="select(item.article_id, trigger)"
+            [attr.aria-current]="selectedId === item.article_id ? 'true' : null"
+          >
+            <span class="clamp">{{ item.title }}</span>
+          </button>
+          <div class="doc-meta">
+            <time>{{ item.publication_date || 'Fecha sin registrar' }}</time
+            ><span>{{ item.has_abstract ? 'Con resumen' : 'Sin resumen' }}</span
+            ><span>{{ item.author_count }} autores vinculados</span>
+          </div>
+        </li>
+      </ol>
+      <nav class="pagination" aria-label="Páginas de artículos">
+        <button class="secondary" (click)="move(-1)" [disabled]="!query.offset">Anterior</button
+        ><span
+          >{{ results.total ? query.offset + 1 : (0 | number) }}–{{
+            query.offset + results.items.length | number
+          }}
+          de {{ results.total | number }}</span
         ><button
-          type="button"
+          class="secondary"
           (click)="move(1)"
-          [disabled]="query.offset + query.limit >= data.total"
+          [disabled]="query.offset + query.limit >= results.total"
         >
           Siguiente
         </button>
       </nav>
     </section>
-    <section *ngIf="descriptors as data" aria-labelledby="descriptors-heading" class="my-6">
-      <h2 id="descriptors-heading" class="text-xl font-bold">
-        Descriptores frecuentes del corpus completo
-      </h2>
-      <p>
-        Palabras clave del origen. Un artículo puede tener varios descriptores; estas frecuencias no
-        son temas inferidos.
-      </p>
-      <p *ngIf="!data.items.length">No hay descriptores disponibles.</p>
-      <table *ngIf="data.items.length">
-        <caption>
-          Los diez descriptores más frecuentes, sin aplicar filtros de artículos
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">Descriptor</th>
-            <th scope="col">Artículos distintos</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let item of data.items">
-            <th scope="row">{{ item.descriptor }}</th>
-            <td>{{ item.articles | number }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
+    <aside>
+      <section class="detail" *ngIf="detailState !== 'idle'" aria-live="polite">
+        <h2 tabindex="-1" #detailTitle>Ficha del artículo</h2>
+        <button class="secondary" (click)="closeDetail()">Cerrar ficha</button>
+        <p *ngIf="detailState === 'loading'" role="status">Abriendo el documento…</p>
+        <p *ngIf="detailState === 'error'" role="alert">{{ detailError }}</p>
+        <article *ngIf="detail as d">
+          <h3>{{ d.document.title }}</h3>
+          <p>{{ d.document.publication_date || 'Fecha sin registrar' }}</p>
+          <details open>
+            <summary>Resumen</summary>
+            <p>{{ d.document.abstract || 'Resumen no disponible.' }}</p>
+          </details>
+          <details>
+            <summary>Descriptores y autoría</summary>
+            <ul class="tags">
+              <li *ngFor="let term of d.descriptors">{{ term }}</li>
+            </ul>
+            <p>Identificadores de autor: {{ d.authors.join(', ') || 'Sin registros' }}</p>
+            <p>
+              Artículo: <code>{{ d.article_id }}</code>
+            </p>
+          </details>
+        </article>
+      </section>
+      <section class="panel">
+        <h2>Sobre el corpus</h2>
+        <ng-container *ngIf="summary as s"
+          ><p>
+            <strong>{{ s.diagnostics.articles | number }}</strong> artículos en la instantánea
+            completa.
+          </p>
+          <details>
+            <summary>Distribución por año</summary>
+            <div
+              class="table-scroll compact"
+              tabindex="0"
+              role="region"
+              aria-label="Distribución anual del corpus"
+            >
+              <table>
+                <thead>
+                  <tr>
+                    <th>Año</th>
+                    <th>Artículos</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let y of years">
+                    <th scope="row">{{ y }}</th>
+                    <td>{{ s.diagnostics.articles_by_year[y] | number }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </details></ng-container
+        >
+        <details>
+          <summary>Descriptores frecuentes</summary>
+          <p>Se calculan sobre el corpus completo y no son temas inferidos.</p>
+          <p *ngIf="!descriptors?.items?.length">No hay descriptores disponibles.</p>
+          <ul class="plain-list">
+            <li *ngFor="let d of descriptors?.items">
+              <button
+                class="secondary"
+                (click)="
+                  choose('descriptor', { label: d.descriptor, value: d.descriptor }); applyFilters()
+                "
+              >
+                {{ d.descriptor }} ({{ d.articles | number }})
+              </button>
+            </li>
+          </ul>
+        </details>
+        <a routerLink="/research-analytics/study">Explorar tendencias del estudio</a>
+      </section>
+    </aside>
   </div>
-
-  <section
-    *ngIf="detailState !== 'idle'"
-    aria-labelledby="detail-heading"
-    class="detail"
-    aria-live="polite"
-    [attr.aria-busy]="detailState === 'loading'"
-  >
-    <h2 id="detail-heading" class="text-xl font-bold">Detalle documental</h2>
-    <button type="button" (click)="closeDetail()">Cerrar detalle</button>
-    <p *ngIf="detailState === 'loading'">Consultando documento…</p>
-    <p *ngIf="detailState === 'error'" role="alert">{{ detailError }}</p>
-    <ng-container *ngIf="detail as data"
-      ><h3 class="font-bold">{{ data.document.title }}</h3>
-      <p class="abstract">{{ data.document.abstract || 'Resumen no disponible.' }}</p>
-      <p>
-        Autores vinculados: {{ data.authors.length }}. Descriptores vinculados:
-        {{ data.descriptors.length }}.
-      </p>
-      <ul>
-        <li *ngFor="let term of data.descriptors">{{ term }}</li>
-      </ul>
-      <p>
-        La fecha de incorporación y el texto completo no están disponibles en esta exportación.
-      </p></ng-container
-    >
-  </section>
 </main>
