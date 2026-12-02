@@ -1,0 +1,32 @@
+<div class="ra" lang="es">
+  <a class="ra-skip" href="#ra-content" (click)="$event.preventDefault(); content.focus()"
+    >Saltar al contenido</a
+  >
+  <header class="ra-mast">
+    <div class="ra-inner">
+      <a class="ra-brand" routerLink="/home"
+        ><img src="/assets/logo.svg" width="38" height="38" alt="" /><span>Centinela</span></a
+      ><span class="ra-separator" aria-hidden="true"></span
+      ><span class="ra-product">Analítica de investigación</span
+      ><a class="ra-home" routerLink="/home"
+        ><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Volver a Centinela</a
+      >
+    </div>
+  </header>
+  <nav class="ra-nav" aria-label="Analítica de investigación">
+    <div class="ra-inner">
+      <a
+        *ngFor="let item of nav"
+        [routerLink]="['/research-analytics', item.path]"
+        [queryParams]="
+          item.path === 'documents' ? {} : { release: route.snapshot.queryParamMap.get('release') }
+        "
+        [attr.aria-current]="item.sections.includes((current | async) || '') ? 'page' : null"
+        ><i [class]="'fa-solid fa-' + item.icon" aria-hidden="true"></i>{{ item.title }}</a
+      >
+    </div>
+  </nav>
+  <div id="ra-content" tabindex="-1" #content class="ra-body">
+    <router-outlet (activate)="entered()"></router-outlet>
+  </div>
+</div>

@@ -93,7 +93,7 @@ describe('CorpusPageComponent: synthetic responses only', () => {
     expect(element.querySelector('form')?.getAttribute('aria-label')).toBe('Filtrar artículos');
     expect(element.querySelectorAll('img').length).toBe(0);
     expect(element.textContent).toContain('<img src=x> Synthetic');
-    expect(element.textContent).toContain('En proceso');
+    expect(element.querySelector('a[href="/research-analytics/study"]')).toBeTruthy();
     expect(element.textContent).toContain('no son temas inferidos');
     component.select('synthetic');
     fixture.detectChanges();

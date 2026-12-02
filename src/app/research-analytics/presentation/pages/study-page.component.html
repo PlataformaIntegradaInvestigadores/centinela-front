@@ -1,0 +1,631 @@
+<main aria-labelledby="study-heading">
+  <div class="ra-title">
+    <h1 id="study-heading">Temas y tendencias</h1>
+    <p>
+      Compara el conteo observado con la proyección de un año y explora qué factores intervienen.
+    </p>
+  </div>
+  <div aria-live="polite" [attr.aria-busy]="state === 'loading'">
+    <p *ngIf="state === 'loading'" role="status">Consultando el estudio…</p>
+    <div *ngIf="state !== 'loading' && state !== 'ready'" role="alert" [ngSwitch]="state">
+      <p *ngSwitchCase="'unauthorized'">Inicia sesión para consultar el pronóstico.</p>
+      <p *ngSwitchCase="'forbidden'">Tu cuenta no tiene permiso para consultar el estudio.</p>
+      <p *ngSwitchCase="'unavailable'">La versión solicitada del estudio no está disponible.</p>
+      <p *ngSwitchDefault>No se pudo consultar el estudio.</p>
+      <a *ngIf="state === 'unauthorized'" routerLink="/home">Ir a Centinela</a>
+      <p *ngIf="state === 'forbidden'">Solicita permiso de lectura al responsable del módulo.</p>
+      <button
+        *ngIf="state !== 'unauthorized' && state !== 'forbidden'"
+        (click)="reload()"
+        type="button"
+      >
+        Reintentar
+      </button>
+    </div>
+  </div>
+  <ng-container *ngIf="data as study">
+    <div class="panel topic-control">
+      <label
+        >Tema del estudio<select name="topic" [(ngModel)]="topic" (ngModelChange)="changeTopic()">
+          <option *ngFor="let t of study.topics" [value]="t.topic_id">{{ label(t) }}</option>
+        </select></label
+      ><a
+        class="secondary"
+        routerLink="/research-analytics/map"
+        [queryParams]="{
+          release: study.storage_lineage?.release_id,
+          topic: topic,
+          start: fromYear,
+          end: toYear,
+        }"
+        >Mapa y documentos de este tema</a
+      >
+    </div>
+    <nav class="tabline" aria-label="Vistas del tema">
+      <button
+        *ngFor="let tab of panels"
+        type="button"
+        [attr.aria-pressed]="panel === tab.key"
+        (click)="openPanel(tab.key)"
+      >
+        {{ tab.label }}
+      </button>
+    </nav>
+    <section class="panel" [hidden]="panel !== 'series'" aria-labelledby="trend-heading">
+      <h2 id="trend-heading">Evolución anual</h2>
+      <p>{{ selectedTerms }}</p>
+      <form class="filters" aria-label="Intervalo de años" (ngSubmit)="applyRange()" novalidate>
+        <label
+          >Desde el año
+          <input type="number" name="fromYear" aria-describedby="range-help" [(ngModel)]="fromYear"
+        /></label>
+        <label
+          >Hasta el año
+          <input type="number" name="toYear" aria-describedby="range-help" [(ngModel)]="toYear"
+        /></label>
+        <button type="submit">Aplicar filtro</button>
+        <button class="secondary" type="button" (click)="resetRange()">Restablecer</button>
+      </form>
+      <p id="range-help" class="hint">Indica ambos límites o deja el intervalo completo.</p>
+      <p *ngIf="rangeError" role="alert">{{ rangeError }}</p>
+      <p *ngIf="!points.length" role="status">El tema no tiene años cubiertos en esta consulta.</p>
+      <p *ngIf="observedChange !== null">
+        Cambio observado entre el primer y último año visibles:
+        <strong>{{ observedChange | number }}</strong> artículos.
+      </p>
+      <div *ngIf="points.length" #plot class="trend">
+        <p class="axis-caption">Artículos del tema por año de publicación</p>
+        <svg
+          [attr.viewBox]="'0 0 ' + chartWidth + ' 240'"
+          role="group"
+          aria-label="Evolución observada y pronóstico. Cada punto muestra su año y conteo."
+        >
+          <g *ngFor="let value of ticksY">
+            <line
+              x1="46"
+              [attr.x2]="chartWidth - 29"
+              [attr.y1]="y(value)"
+              [attr.y2]="y(value)"
+              class="grid-line"
+            />
+            <text x="39" [attr.y]="y(value) + 4" text-anchor="end">
+              {{ value | number: '1.0-1' }}
+            </text>
+          </g>
+          <ng-container *ngIf="visibleForecast as f">
+            <rect
+              [attr.x]="x(f.observed_through)"
+              y="32"
+              [attr.width]="x(f.year) - x(f.observed_through)"
+              height="170"
+              fill="#fff0d8"
+            />
+            <line
+              [attr.x1]="x(f.observed_through)"
+              [attr.x2]="x(f.observed_through)"
+              y1="30"
+              y2="202"
+              class="cut-line"
+            />
+          </ng-container>
+          <polyline [attr.points]="observedLine" class="observed-line" />
+          <polyline [attr.points]="referenceLine" class="reference-line" />
+          <polyline [attr.points]="forecastLine" class="forecast-line" />
+          <g
+            *ngFor="let p of points"
+            tabindex="0"
+            role="button"
+            [attr.aria-label]="p.year + ', ' + p.count + ' artículos de ' + p.denominator"
+            (focus)="inspected = p.year"
+            (mouseenter)="inspected = p.year"
+            (click)="inspected = p.year"
+            (keydown.enter)="inspected = p.year"
+            (keydown.space)="$event.preventDefault(); inspected = p.year"
+          >
+            <circle [attr.cx]="x(p.year)" [attr.cy]="y(p.count)" r="10" fill="transparent" />
+            <circle
+              [attr.cx]="x(p.year)"
+              [attr.cy]="y(p.count)"
+              [attr.r]="selectedPoint?.year === p.year ? 5 : 3"
+              fill="#1e3c8b"
+            />
+          </g>
+          <ng-container *ngIf="visibleForecast as f">
+            <circle
+              [attr.cx]="x(f.year)"
+              [attr.cy]="y(f.baseline_last_value)"
+              r="4"
+              fill="white"
+              stroke="#536476"
+              stroke-width="2"
+            />
+            <circle [attr.cx]="x(f.year)" [attr.cy]="y(f.prediction)" r="4" fill="#a94d12">
+              <title>{{ f.year }} · Ridge {{ f.prediction | number: '1.2-2' }}</title>
+            </circle>
+          </ng-container>
+          <text *ngFor="let year of ticksX" [attr.x]="x(year)" y="228" text-anchor="middle">
+            {{ year }}
+          </text>
+        </svg>
+        <div class="legend">
+          <span><i></i>Observado</span
+          ><span *ngIf="visibleForecast"><i class="forecast"></i>Pronóstico Ridge</span
+          ><span *ngIf="visibleForecast"><i class="reference"></i>Último valor</span>
+        </div>
+        <p class="point-read" *ngIf="selectedPoint as p" aria-live="polite">
+          <strong>{{ p.year }}</strong> · {{ p.count | number }} artículos de
+          {{ p.denominator | number }} preparados ({{ p.share | percent: '1.1-1' }}).
+        </p>
+        <p class="hint">La escala vertical se conserva al filtrar años del mismo tema.</p>
+        <p *ngIf="visibleForecast as f" class="forecast-read">
+          Proyección a un año desde {{ f.observed_through }} para {{ f.year }}:
+          <strong>{{ f.prediction | number: '1.2-2' }} artículos</strong>. Referencia:
+          {{ f.baseline_last_value | number }}. Sin intervalo predictivo estimado.
+        </p>
+      </div>
+      <details>
+        <summary>Ver tabla de años y denominadores</summary>
+        <div
+          *ngIf="points.length"
+          class="table-scroll"
+          tabindex="0"
+          role="region"
+          aria-label="Serie temática anual"
+        >
+          <table>
+            <caption>
+              Conteos y proporciones del tema en los documentos preparados
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Año</th>
+                <th scope="col">Documentos</th>
+                <th scope="col">Denominador preparado</th>
+                <th scope="col">Proporción</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let point of points">
+                <th scope="row">{{ point.year }}</th>
+                <td>{{ point.count | number }}</td>
+                <td>{{ point.denominator | number }}</td>
+                <td>{{ point.share | percent: '1.2-2' }}</td>
+              </tr>
+              <tr *ngIf="visibleForecast as f">
+                <th scope="row">{{ f.year }} (Ridge)</th>
+                <td>{{ f.prediction | number: '1.2-2' }}</td>
+                <td>Fuera del corte del estudio</td>
+                <td>No estimada</td>
+              </tr>
+              <tr *ngIf="visibleForecast as f">
+                <th scope="row">{{ f.year }} (último valor)</th>
+                <td>{{ f.baseline_last_value | number }}</td>
+                <td>Fuera del corte del estudio</td>
+                <td>No estimada</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+    <div [hidden]="panel !== 'explanation'">
+      <section class="panel" aria-labelledby="explanation-heading">
+        <h2 id="explanation-heading">Explicación local del pronóstico</h2>
+        <label
+          >Año explicado<select
+            name="explanationYear"
+            [(ngModel)]="explanationYear"
+            (ngModelChange)="sync()"
+          >
+            <option *ngFor="let p of explanationOptions" [ngValue]="p.year">
+              {{ p.year }} —
+              {{
+                p.observed === null
+                  ? 'proyección'
+                  : p.year <= study.protocol.validation_end
+                    ? 'validación'
+                    : 'diagnóstico'
+              }}
+            </option>
+          </select></label
+        >
+        <ng-container *ngIf="explained as p"
+          ><p>
+            Ridge estimó {{ p.prediction | number: '1.2-2' }} artículos. Referencia de último valor:
+            {{ p.baseline_last_value | number }}. Datos de entrada hasta {{ p.observed_through }}.
+            Conteo observado para el año explicado:
+            {{ p.observed === null ? 'fuera del corte' : p.observed }}.
+          </p>
+          <p>
+            Descomposición lineal exacta en escala log(1 + conteo). No es SHAP ni una explicación
+            causal. Las contribuciones no se suman en unidades de artículos.
+          </p>
+          <div class="signed-bars" aria-label="Contribuciones en escala logarítmica">
+            <div *ngFor="let feature of p.explanation.features; let i = index" class="signed-row">
+              <span>{{ featureLabel(feature) }}</span
+              ><span class="signed-track" aria-hidden="true"
+                ><i
+                  [class.negative]="p.explanation.contributions[i] < 0"
+                  [style.width.%]="
+                    (50 *
+                      (p.explanation.contributions[i] < 0
+                        ? -p.explanation.contributions[i]
+                        : p.explanation.contributions[i])) /
+                    contributionMax
+                  "
+                ></i></span
+              ><strong
+                >{{ p.explanation.contributions[i] > 0 ? '+' : ''
+                }}{{ p.explanation.contributions[i] | number: '1.4-4' }}</strong
+              >
+            </div>
+          </div>
+          <p class="hint">
+            A la izquierda del cero, el factor reduce la estimación. A la derecha, la aumenta.
+          </p>
+          <details>
+            <summary>Ver entradas y cálculo exacto</summary>
+            <div
+              class="table-scroll"
+              tabindex="0"
+              role="region"
+              aria-label="Cálculo de contribuciones"
+            >
+              <table>
+                <caption>
+                  Atribuciones locales respecto del fondo fijo de entrenamiento
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Variable</th>
+                    <th scope="col">Entrada logarítmica</th>
+                    <th scope="col">Referencia</th>
+                    <th scope="col">Contribución</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let feature of p.explanation.features; let i = index">
+                    <th scope="row">{{ featureLabel(feature) }}</th>
+                    <td>{{ p.explanation.feature_values[i] | number: '1.4-4' }}</td>
+                    <td>{{ p.explanation.reference_values[i] | number: '1.4-4' }}</td>
+                    <td>{{ p.explanation.contributions[i] | number: '1.4-4' }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p>
+              Base {{ p.explanation.base_value | number: '1.4-4' }} + contribuciones =
+              {{ p.explanation.output_value | number: '1.4-4' }}. Para volver al conteo se aplica
+              máximo(0, exp(salida) − 1).
+            </p>
+            <p>
+              Identidad del predictor: <code class="identifier">{{ p.model_id }}</code>
+            </p>
+          </details></ng-container
+        >
+      </section>
+      <section class="panel" aria-labelledby="global-heading">
+        <h2 id="global-heading">Explicación global y comprobaciones</h2>
+        <div class="global-bars" aria-label="Orden de importancia global">
+          <div *ngFor="let f of globalFeatures" class="score-row">
+            <span>{{ featureLabel(f.feature) }}</span
+            ><span class="ra-meter" aria-hidden="true"
+              ><i
+                [style.width.%]="
+                  (100 * f.mean_absolute_attribution) /
+                  (globalFeatures[0]?.mean_absolute_attribution || 1)
+                "
+              ></i></span
+            ><strong>{{ f.mean_absolute_attribution | number: '1.4-4' }}</strong>
+          </div>
+        </div>
+        <p class="hint">
+          La longitud indica la magnitud media absoluta en escala logarítmica, agrupada sobre el
+          diagnóstico.
+        </p>
+        <details>
+          <summary>Ver comprobaciones y valores globales</summary>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Magnitudes globales">
+            <table>
+              <caption>
+                Magnitud media absoluta de las atribuciones en el diagnóstico retrospectivo
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Variable</th>
+                  <th scope="col">Atribución absoluta media (escala log)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let f of study.prediction.global_explanation.features">
+                  <th scope="row">{{ featureLabel(f.feature) }}</th>
+                  <td>{{ f.mean_absolute_attribution | number: '1.4-4' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Residuo máximo de aditividad: {{ study.prediction.fidelity.value }}. Comprueba la
+            reconstrucción algebraica del modelo, no su utilidad humana.
+          </p>
+          <p>
+            Cambio medio L1 de atribuciones entre ajustes que incorporan un año real adicional:
+            {{ study.prediction.stability.value | number: '1.4-4' }} ({{
+              study.prediction.stability.n
+            }}
+            comparaciones, mismo fondo de referencia). Es una medida descriptiva; no se declara un
+            umbral universal de estabilidad.
+          </p>
+        </details>
+      </section>
+    </div>
+    <div [hidden]="panel !== 'method'">
+      <section class="panel" aria-labelledby="errors-heading">
+        <h2 id="errors-heading">Comparación temporal con último valor</h2>
+        <p>
+          Horizonte de un año con origen móvil y los mismos pares tema/año en ambos métodos. Los
+          parámetros se seleccionaron en validación. El periodo de diagnóstico ya se examinó y se
+          presenta con alcance exploratorio.
+        </p>
+        <div class="score-grid">
+          <div
+            *ngFor="
+              let part of [
+                { name: 'Validación', score: study.prediction.validation },
+                { name: 'Diagnóstico exploratorio', score: study.prediction.test },
+              ]
+            "
+          >
+            <h3>{{ part.name }}</h3>
+            <p>Error absoluto medio en artículos por tema y año. Menor es mejor.</p>
+            <div
+              *ngFor="
+                let row of [
+                  { name: 'Ridge', value: part.score.ridge.mae, other: part.score.last_value.mae },
+                  {
+                    name: 'Último valor',
+                    value: part.score.last_value.mae,
+                    other: part.score.ridge.mae,
+                  },
+                ]
+              "
+              class="score-row"
+            >
+              <span>{{ row.name }}</span
+              ><span class="ra-meter" aria-hidden="true"
+                ><i [style.width.%]="metricWidth(row.value, row.other)"></i></span
+              ><strong>{{ row.value | number: '1.2-2' }}</strong>
+            </div>
+          </div>
+        </div>
+        <details>
+          <summary>Ver MAE, RMSE y pares evaluados</summary>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Errores por periodo">
+            <table>
+              <caption>
+                Errores agregados en artículos por tema/año
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Periodo</th>
+                  <th scope="col">Método</th>
+                  <th scope="col">MAE</th>
+                  <th scope="col">RMSE</th>
+                  <th scope="col">Pares evaluados</th>
+                </tr>
+              </thead>
+              <tbody>
+                <ng-container
+                  *ngTemplateOutlet="
+                    errorRows;
+                    context: { label: 'Validación', score: study.prediction.validation }
+                  "
+                ></ng-container>
+                <ng-container
+                  *ngTemplateOutlet="
+                    errorRows;
+                    context: { label: 'Diagnóstico', score: study.prediction.test }
+                  "
+                ></ng-container>
+              </tbody>
+            </table>
+          </div>
+        </details>
+        <p
+          *ngIf="study.prediction.test.ridge.mae >= study.prediction.test.last_value.mae"
+          class="notice"
+        >
+          Ridge no supera la referencia en el MAE del diagnóstico retrospectivo.
+        </p>
+        <details *ngIf="study.forecast_comparison as comparison">
+          <summary>Desglose por tema seleccionado y por año</summary>
+          <p>
+            {{ comparison.validation.start_year }}–{{ comparison.validation.end_year }}: validación
+            para selección. {{ comparison.diagnostic.start_year }}–{{
+              comparison.diagnostic.end_year
+            }}: diagnóstico exploratorio. Los filtros del gráfico no recalculan las métricas.
+          </p>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Desglose comparativo">
+            <table>
+              <caption>
+                Errores para
+                {{
+                  topic
+                }}
+                y resultados agrupados por año
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Grupo</th>
+                  <th scope="col">Método</th>
+                  <th scope="col">MAE</th>
+                  <th scope="col">RMSE</th>
+                  <th scope="col">Pares evaluados</th>
+                </tr>
+              </thead>
+              <tbody>
+                <ng-container *ngIf="comparison.validation.by_topic[topic] as score">
+                  <ng-container
+                    *ngTemplateOutlet="
+                      errorRows;
+                      context: { label: 'Tema en validación', score: score }
+                    "
+                  ></ng-container>
+                </ng-container>
+                <ng-container *ngIf="comparison.diagnostic.by_topic[topic] as score">
+                  <ng-container
+                    *ngTemplateOutlet="
+                      errorRows;
+                      context: { label: 'Tema en diagnóstico', score: score }
+                    "
+                  ></ng-container>
+                </ng-container>
+                <ng-container *ngFor="let item of comparison.validation.by_year | keyvalue">
+                  <ng-container
+                    *ngTemplateOutlet="
+                      errorRows;
+                      context: { label: 'Validación ' + item.key, score: item.value }
+                    "
+                  ></ng-container>
+                </ng-container>
+                <ng-container *ngFor="let item of comparison.diagnostic.by_year | keyvalue">
+                  <ng-container
+                    *ngTemplateOutlet="
+                      errorRows;
+                      context: { label: 'Diagnóstico ' + item.key, score: item.value }
+                    "
+                  ></ng-container>
+                </ng-container>
+              </tbody>
+            </table>
+          </div>
+        </details>
+        <ng-template #errorRows let-label="label" let-score="score">
+          <tr>
+            <th scope="row">{{ label }}</th>
+            <td>Ridge (α {{ study.prediction.selected_alpha }})</td>
+            <td>{{ score.ridge.mae | number: '1.3-3' }}</td>
+            <td>{{ score.ridge.rmse | number: '1.3-3' }}</td>
+            <td>{{ score.ridge.n }}</td>
+          </tr>
+          <tr>
+            <th scope="row">{{ label }}</th>
+            <td>Último valor</td>
+            <td>{{ score.last_value.mae | number: '1.3-3' }}</td>
+            <td>{{ score.last_value.rmse | number: '1.3-3' }}</td>
+            <td>{{ score.last_value.n }}</td>
+          </tr>
+        </ng-template>
+      </section>
+      <section class="panel" aria-labelledby="source-heading">
+        <h2 id="source-heading">Datos y protocolo</h2>
+        <dl class="metrics">
+          <div>
+            <dt>Artículos de origen</dt>
+            <dd>{{ study.source_articles | number }}</dd>
+          </div>
+          <div>
+            <dt>Documentos preparados</dt>
+            <dd>{{ study.preparation.included | number }}</dd>
+          </div>
+          <div>
+            <dt>Temas aprendidos</dt>
+            <dd>{{ study.topics.length }}</dd>
+          </div>
+        </dl>
+        <p>
+          Temas ajustados hasta {{ study.protocol.topic_fit_end }}. Validación para selección hasta
+          {{ study.protocol.validation_end }} y diagnóstico retrospectivo hasta
+          {{ study.protocol.test_end }}. Vocabulario y temas permanecen congelados.
+        </p>
+        <p>
+          Reconstrucción retrospectiva por año de publicación; no reproduce fechas históricas de
+          indexación. El modelamiento textual usa títulos y resúmenes.
+        </p>
+        <details>
+          <summary>Ver trazabilidad y decisiones</summary>
+          <p>{{ study.protocol.rationale }}</p>
+          <p>
+            Ejecución: <code class="identifier">{{ study.run_id }}</code>
+          </p>
+          <p>
+            Modelo temático: <code class="identifier">{{ study.topic_model_id }}</code>
+          </p>
+          <ul>
+            <li *ngFor="let item of study.preparation.decisions | keyvalue">
+              {{ item.key }}: {{ item.value | number }}
+            </li>
+          </ul>
+        </details>
+      </section>
+      <section class="panel">
+        <section *ngIf="study.topic_comparison as comparison" aria-labelledby="candidate-heading">
+          <h2 id="candidate-heading">Comparación de modelos temáticos</h2>
+          <p>
+            Se ordenan por coherencia de los términos (NPMI) en validación y, en caso de empate, por
+            diversidad. La cobertura indica qué proporción de documentos recibió un tema.
+          </p>
+          <div
+            class="table-scroll"
+            tabindex="0"
+            role="region"
+            aria-label="Modelos temáticos en validación"
+          >
+            <table>
+              <caption>
+                Validación
+                {{
+                  study.protocol.topic_fit_end + 1
+                }}–{{
+                  study.protocol.validation_end
+                }}
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Configuración</th>
+                  <th scope="col">Temas</th>
+                  <th scope="col">Documentos</th>
+                  <th scope="col">NPMI</th>
+                  <th scope="col">Diversidad</th>
+                  <th scope="col">Cobertura</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let item of comparison.candidates">
+                  <th scope="row">{{ item.candidate_id }}</th>
+                  <td>{{ item.topics }}</td>
+                  <td>{{ item.documents | number }}</td>
+                  <td>{{ item.npmi | number: '1.3-3' }}</td>
+                  <td>{{ item.diversity | percent: '1.1-1' }}</td>
+                  <td>{{ item.coverage | percent: '1.1-1' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Primero según el criterio de validación:
+            <strong>{{ comparison.selected_by_validation }}</strong
+            >. La interpretación de los temas por especialistas sigue pendiente.
+          </p>
+        </section>
+        <p>
+          Coherencia media de los términos (NPMI) en entrenamiento:
+          {{ study.topic_quality_train.mean_npmi | number: '1.3-3' }}. En diagnóstico:
+          {{ study.topic_quality_test.mean_npmi | number: '1.3-3' }}. Diversidad de términos en
+          entrenamiento: {{ study.topic_quality_train.term_diversity | percent: '1.1-1' }}.
+        </p>
+      </section>
+      <details>
+        <summary>Límites del estudio</summary>
+        <ul>
+          <li *ngFor="let item of study.limitations">{{ item }}</li>
+        </ul>
+      </details>
+    </div>
+    <a
+      routerLink="/research-analytics/lineage"
+      [queryParams]="{ release: study.storage_lineage?.release_id }"
+      >Consultar datos y versión del estudio</a
+    ></ng-container
+  >
+</main>

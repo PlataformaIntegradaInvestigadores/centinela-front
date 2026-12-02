@@ -21,6 +21,8 @@ export interface WorksetSummary {
 }
 
 export interface QualityReport {
+  preview_enabled?: boolean;
+  save_enabled?: boolean;
   quality_id: string;
   source_version: string;
   articles: number;
