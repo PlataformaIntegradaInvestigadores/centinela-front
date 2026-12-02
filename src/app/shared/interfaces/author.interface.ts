@@ -45,6 +45,7 @@ export interface Link {
   source: string | number;
   target: string | number;
   collabStrength: number;
+  sharedPubs?: number;
 }
 
 export interface Coauthors {

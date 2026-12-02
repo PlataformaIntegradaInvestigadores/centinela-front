@@ -82,4 +82,19 @@ describe('GraphComponent', () => {
       expect(component.options.width).toBe(500 * 0.8);
     });
   });
+
+  describe('fitContainer', () => {
+    it('sizes the simulation to the host element when enabled', () => {
+      const host: HTMLElement = (component as any).host.nativeElement;
+      spyOnProperty(host, 'clientWidth').and.returnValue(900);
+      spyOnProperty(host, 'clientHeight').and.returnValue(700);
+      component.fitContainer = true;
+      expect(component.options).toEqual({ width: 900, height: 700 });
+    });
+
+    it('keeps the window-based size when disabled', () => {
+      component.fitContainer = false;
+      expect(component.options.height).toBe(600);
+    });
+  });
 });

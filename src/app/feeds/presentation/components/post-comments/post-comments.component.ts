@@ -3,6 +3,14 @@ import { Subject, takeUntil, finalize } from 'rxjs';
 import { CommentService } from '../../../domain/services/comment.service';
 import { AuthService } from 'src/app/auth/domain/services/auth.service';
 import { Comment, CreateCommentData } from '../../../domain/entities/feed.interface';
+import {
+  ModerationService,
+  REPORT_ERROR_MESSAGES,
+} from 'src/app/moderation/domain/services/moderation.service';
+import { BLOCKED_PLACEHOLDER } from '../moderation-warning/moderation-warning.component';
+
+/** Reintentos para refrescar comentarios recién creados mientras se clasifican. */
+const PENDING_REFRESH_DELAYS_MS = [3000, 6000, 12000, 24000];
 
 @Component({
   selector: 'app-post-comments',
@@ -25,9 +33,18 @@ export class PostCommentsComponent implements OnInit, OnDestroy {
   currentUserId: string | null = null;
   error: string | null = null;
 
+  revealedComments = new Set<string>();
+  reportingComment: Comment | null = null;
+  isReporting = false;
+  reportError: string | null = null;
+  reportFeedback: string | null = null;
+  private pendingRefreshAttempt = 0;
+  private pendingRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+
   constructor(
     private commentService: CommentService,
     private authService: AuthService,
+    private moderationService: ModerationService,
   ) {}
 
   ngOnInit(): void {
@@ -37,6 +54,9 @@ export class PostCommentsComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    if (this.pendingRefreshTimer) {
+      clearTimeout(this.pendingRefreshTimer);
+    }
     this.destroy$.next();
     this.destroy$.complete();
   }
@@ -44,10 +64,10 @@ export class PostCommentsComponent implements OnInit, OnDestroy {
   /**
    * Carga los comentarios del post
    */
-  loadComments(): void {
+  loadComments(silent = false): void {
     if (!this.postId) return;
 
-    this.isLoadingComments = true;
+    this.isLoadingComments = !silent;
     this.error = null;
 
     this.commentService
@@ -59,6 +79,7 @@ export class PostCommentsComponent implements OnInit, OnDestroy {
       .subscribe({
         next: (comments) => {
           this.comments = comments;
+          this.schedulePendingRefresh();
 
           // Actualizar el contador de comentarios real
           // Solo emitimos la actualización si los comentarios devueltos son diferentes al contador actual
@@ -74,7 +95,7 @@ export class PostCommentsComponent implements OnInit, OnDestroy {
         },
         error: (error) => {
           console.error('Error loading comments:', error);
-          this.error = 'No se pudieron cargar los comentarios.';
+          this.error = 'Could not load the comments.';
         },
       });
   }
@@ -109,11 +130,15 @@ export class PostCommentsComponent implements OnInit, OnDestroy {
           this.commentAdded.emit(newComment);
           this.commentsCountUpdated.emit(this.commentsCount);
 
+          // La clasificación corre en segundo plano: refrescamos para ver el resultado.
+          this.pendingRefreshAttempt = 0;
+          this.schedulePendingRefresh();
+
           console.log('Comentario creado:', newComment);
         },
         error: (error) => {
           console.error('Error creating comment:', error);
-          this.error = 'No se pudo enviar el comentario. Intenta de nuevo.';
+          this.error = 'Could not send the comment. Please try again.';
         },
       });
   }
@@ -140,7 +165,7 @@ export class PostCommentsComponent implements OnInit, OnDestroy {
    * Elimina un comentario
    */
   deleteComment(comment: Comment): void {
-    if (!confirm('¿Estás seguro de que quieres eliminar este comentario?')) {
+    if (!confirm('Are you sure you want to delete this comment?')) {
       return;
     }
 
@@ -154,7 +179,99 @@ export class PostCommentsComponent implements OnInit, OnDestroy {
         },
         error: (error) => {
           console.error('Error deleting comment:', error);
-          this.error = 'No se pudo eliminar el comentario.';
+          this.error = 'Could not delete the comment.';
+        },
+      });
+  }
+
+  /**
+   * Si hay comentarios propios aún sin clasificar, vuelve a pedirlos con backoff
+   * para que una ocultación por moderación aparezca sin recargar la página.
+   */
+  private schedulePendingRefresh(): void {
+    const hasPending = this.comments.some(
+      (comment) => comment.moderation?.status === 'pending' && this.isOwnComment(comment),
+    );
+    if (!hasPending || this.pendingRefreshAttempt >= PENDING_REFRESH_DELAYS_MS.length) {
+      return;
+    }
+    if (this.pendingRefreshTimer) {
+      clearTimeout(this.pendingRefreshTimer);
+    }
+    const delay = PENDING_REFRESH_DELAYS_MS[this.pendingRefreshAttempt++];
+    this.pendingRefreshTimer = setTimeout(() => this.loadComments(true), delay);
+  }
+
+  isOwnComment(comment: Comment): boolean {
+    return this.currentUserId === comment.author.id;
+  }
+
+  isPending(comment: Comment): boolean {
+    return comment.moderation?.status === 'pending';
+  }
+
+  /** Oculto/bloqueado por moderación y aún no revelado por el usuario. */
+  isConcealed(comment: Comment): boolean {
+    const moderation = comment.moderation;
+    return (
+      !!(moderation?.show_warning || moderation?.is_blocked) &&
+      !this.revealedComments.has(comment.id)
+    );
+  }
+
+  isBlocked(comment: Comment): boolean {
+    return !!comment.moderation?.is_blocked;
+  }
+
+  canReveal(comment: Comment): boolean {
+    return !this.isBlocked(comment) || comment.content !== BLOCKED_PLACEHOLDER;
+  }
+
+  revealComment(comment: Comment): void {
+    if (this.canReveal(comment)) {
+      this.revealedComments.add(comment.id);
+    }
+  }
+
+  canReportComment(comment: Comment): boolean {
+    return !!comment.moderation?.can_report && !this.isBlocked(comment);
+  }
+
+  openReport(comment: Comment): void {
+    this.reportingComment = comment;
+    this.reportError = null;
+    this.reportFeedback = null;
+  }
+
+  submitReport(reason: string): void {
+    const comment = this.reportingComment;
+    if (!comment) return;
+    this.isReporting = true;
+    this.reportError = null;
+    this.moderationService
+      .report('comment', comment.id, reason)
+      .pipe(
+        takeUntil(this.destroy$),
+        finalize(() => (this.isReporting = false)),
+      )
+      .subscribe({
+        next: (result) => {
+          comment.moderation = result.moderation;
+          if (result.moderation?.sort_last) {
+            // Same ordering the API applies: hidden/blocked comments go last.
+            this.comments = [...this.comments.filter((c) => c !== comment), comment];
+          }
+          this.reportingComment = null;
+          this.reportFeedback = result.created
+            ? 'Thanks. Your report was sent to moderation.'
+            : 'You already reported this comment.';
+        },
+        error: (error) => {
+          this.reportError = this.moderationService.errorMessage(
+            error,
+            'The report could not be sent.',
+            REPORT_ERROR_MESSAGES,
+          );
         },
       });
   }
@@ -176,11 +293,11 @@ export class PostCommentsComponent implements OnInit, OnDestroy {
     const diffHours = Math.floor(diffMins / 60);
     const diffDays = Math.floor(diffHours / 24);
 
-    if (diffMins < 1) return 'ahora';
+    if (diffMins < 1) return 'now';
     if (diffMins < 60) return `${diffMins}m`;
     if (diffHours < 24) return `${diffHours}h`;
     if (diffDays < 7) return `${diffDays}d`;
-    return date.toLocaleDateString();
+    return date.toLocaleDateString('en-US');
   }
 
   /**

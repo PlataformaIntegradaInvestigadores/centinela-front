@@ -40,6 +40,13 @@ const routes: Routes = [
         component: StrategicAnalyticsComponent,
       },
       {
+        // Hate-speech review queue. Same admin session as the rest of the panel
+        // (shared key, X-Admin-Token). The parent loginGuard already covers it.
+        path: 'moderation',
+        loadChildren: () =>
+          import('src/app/moderation/moderation.module').then((m) => m.ModerationModule),
+      },
+      {
         path: '',
         redirectTo: 'main-content',
         pathMatch: 'full',

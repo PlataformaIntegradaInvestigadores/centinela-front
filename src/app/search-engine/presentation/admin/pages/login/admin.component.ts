@@ -11,12 +11,13 @@ import { AdminSessionService } from 'src/app/search-engine/domain/services/admin
 export class AdminComponent {
   username: string = '';
   password: string = '';
+  message: string = '';
+
   constructor(
     private AuthenticationService: AuthenticationService,
     private adminSession: AdminSessionService,
     private router: Router,
   ) {}
-  message: string = '';
 
   login() {
     this.AuthenticationService.login(this.username, this.password).subscribe({

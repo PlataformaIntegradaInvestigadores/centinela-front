@@ -13,9 +13,11 @@ import { AuthResponse } from 'src/app/auth/domain/entities/interfaces';
 import { Router } from '@angular/router';
 import { AdminSessionService } from 'src/app/search-engine/domain/services/admin-session.service';
 
-// Rutas de search-service que exigen credenciales de administrador (IsCentinelaAdmin).
+// Rutas que exigen la sesión de admin (token firmado por search-service).
+// La cola de moderación vive en social-service, pero la autoriza el mismo
+// X-Admin-Token. Los reportes de usuarios (/posts|comments/.../report/) no entran.
 const ADMIN_ROUTES =
-  /\/api\/search\/v1\/(admin\/|generate-corpus\/|generate-model\/|scopus-integration\/|information\/update\/|dashboard\/populate)/;
+  /\/api\/search\/v1\/(admin\/|generate-corpus\/|generate-model\/|scopus-integration\/|information\/update\/|dashboard\/populate)|\/api\/social\/v1\/moderation\//;
 
 @Injectable()
 export class AuthInterceptor implements HttpInterceptor {

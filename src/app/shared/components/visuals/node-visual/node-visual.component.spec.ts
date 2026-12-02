@@ -92,4 +92,75 @@ describe('NodeVisualComponent', () => {
     component.navigate();
     expect(routerSpy.navigate).toHaveBeenCalledWith(['author', 'n-1']);
   });
+
+  describe('labelVisible', () => {
+    const make = (over: any) => ({ showLabel: false, isSelected: false, hovered: false, ...over });
+
+    it('hides the label when not labelled, selected or hovered', () => {
+      component.node = make({}) as any;
+      expect(component.labelVisible).toBeFalse();
+    });
+
+    it('shows the label when labelled, selected or hovered', () => {
+      component.node = make({ showLabel: true }) as any;
+      expect(component.labelVisible).toBeTrue();
+      component.node = make({ isSelected: true }) as any;
+      expect(component.labelVisible).toBeTrue();
+      component.node = make({ hovered: true }) as any;
+      expect(component.labelVisible).toBeTrue();
+    });
+
+    it('setHovered toggles the hovered flag', () => {
+      component.node = make({}) as any;
+      component.setHovered(true);
+      expect(component.node.hovered).toBeTrue();
+    });
+  });
+
+  describe('labelY', () => {
+    it('centres the label inside the circle by default', () => {
+      component.node = { labelBelow: false, r: 10, labelSize: 11 } as any;
+      expect(component.labelY).toBe(0);
+    });
+
+    it('places the label just under the circle when labelBelow is set', () => {
+      component.node = { labelBelow: true, r: 10, labelSize: 11 } as any;
+      expect(component.labelY).toBeCloseTo(20.6, 5);
+    });
+  });
+
+  describe('radial labels', () => {
+    it('has no transform or anchor without labelAngle', () => {
+      component.node = { r: 10 } as any;
+      expect(component.labelTransform).toBeNull();
+      expect(component.labelAnchor).toBeNull();
+    });
+
+    it('points right-half labels outwards from the circle edge', () => {
+      component.node = { r: 10, labelAngle: 0 } as any;
+      expect(component.labelTransform).toBe('rotate(0) translate(14,0)');
+      expect(component.labelAnchor).toBe('start');
+    });
+
+    it('flips left-half labels so they are not upside down', () => {
+      component.node = { r: 10, labelAngle: Math.PI } as any;
+      expect(component.labelTransform).toBe('rotate(360) translate(-14,0)');
+      expect(component.labelAnchor).toBe('end');
+    });
+  });
+
+  describe('labelRows', () => {
+    it('is null without labelLines', () => {
+      component.node = { labelSize: 10 } as any;
+      expect(component.labelRows).toBeNull();
+    });
+
+    it('centres the rows vertically on the circle', () => {
+      component.node = { labelSize: 10, labelLines: ['Pablo', 'Venegas'] } as any;
+      const rows = component.labelRows!;
+      expect(rows.map((r) => r.text)).toEqual(['Pablo', 'Venegas']);
+      expect(rows[0].y).toBeCloseTo(-5.5, 5);
+      expect(rows[1].y).toBeCloseTo(5.5, 5);
+    });
+  });
 });
