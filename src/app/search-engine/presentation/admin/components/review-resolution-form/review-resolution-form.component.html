@@ -1,0 +1,214 @@
+<section class="cv-resolution" aria-labelledby="decision-title">
+  <h2 id="decision-title" class="cv-section-title">Resolución</h2>
+  <p class="cv-section-note">Es definitiva y queda registrada a nombre del rol administrador.</p>
+
+  <fieldset [disabled]="confirming || submitting" style="margin-top: 1.25rem">
+    <legend class="sr-only">Desenlace</legend>
+    <p *ngIf="proposed" class="cv-label" style="margin-bottom: 0.625rem; font-size: 0.875rem">
+      La política propone
+      <strong style="color: var(--cv-ink)">{{ verbs[proposed].toLowerCase() }}</strong
+      >. No se aplica por defecto: elige tú.
+    </p>
+    <label
+      *ngFor="let option of outcomes"
+      class="cv-outcome"
+      [class.is-selected]="outcome === option"
+      [class.is-reject]="option === 'reject'"
+    >
+      <input
+        type="radio"
+        name="outcome"
+        [value]="option"
+        [checked]="outcome === option"
+        (change)="choose(option)"
+      />
+      <span>
+        <span class="cv-outcome-name">{{ verbs[option] }}</span>
+        <span *ngIf="proposed === option" class="cv-proposed">Propuesta</span>
+        <span class="cv-outcome-effect block">{{ consequences[option] }}</span>
+      </span>
+    </label>
+
+    <p *ngIf="departs" class="cv-notice cv-notice-amber" style="margin-top: 0.75rem" role="status">
+      Te apartas de la propuesta de la política. Explica por qué en la justificación.
+    </p>
+
+    <!-- Modification editors -->
+    <div *ngIf="outcome === 'modify'" style="margin-top: 1.25rem">
+      <ng-container *ngIf="caseType === 'qa'">
+        <p style="font-weight: 600">Pares que recibirá el usuario</p>
+        <div
+          *ngFor="let pair of pairs; let i = index"
+          style="
+            margin-top: 0.875rem;
+            padding-top: 0.875rem;
+            border-top: 1px solid var(--cv-rule-soft);
+          "
+        >
+          <label class="cv-label" [for]="'question-' + i">Pregunta {{ i + 1 }}</label>
+          <textarea
+            class="cv-field cv-field-serif"
+            style="margin-top: 0.25rem"
+            [id]="'question-' + i"
+            [name]="'question-' + i"
+            [(ngModel)]="pair.question"
+            rows="2"
+            autocomplete="off"
+          ></textarea>
+          <label class="cv-label" style="display: block; margin-top: 0.5rem" [for]="'answer-' + i"
+            >Respuesta {{ i + 1 }}</label
+          >
+          <textarea
+            class="cv-field cv-field-serif"
+            style="margin-top: 0.25rem"
+            [id]="'answer-' + i"
+            [name]="'answer-' + i"
+            [(ngModel)]="pair.answer"
+            rows="4"
+            autocomplete="off"
+          ></textarea>
+          <button
+            type="button"
+            class="cv-link"
+            style="
+              margin-top: 0.375rem;
+              color: var(--cv-red);
+              background: none;
+              border: 0;
+              padding: 0;
+              font-size: 0.875rem;
+              cursor: pointer;
+            "
+            (click)="removePair(i)"
+            [disabled]="pairs.length === 1"
+          >
+            Retirar este par
+          </button>
+        </div>
+      </ng-container>
+
+      <ng-container *ngIf="caseType === 'recommendation'">
+        <p style="font-weight: 600">Perfiles que se conservan</p>
+        <p class="cv-label">Solo puedes retirar perfiles; el orden original se mantiene.</p>
+        <ul style="margin-top: 0.5rem">
+          <li *ngFor="let profile of reviewCase.recommendation?.recommendations">
+            <label class="flex cursor-pointer items-center gap-3" style="padding: 0.3125rem 0">
+              <input
+                type="checkbox"
+                style="accent-color: var(--cv-navy)"
+                [checked]="selectedRanks.has(profile.rank)"
+                (change)="toggleRank(profile.rank)"
+              />
+              <span class="cv-num" style="width: 4.5rem">Rango {{ profile.rank }}</span>
+              <span style="color: var(--cv-ink-2)">{{ profile.institution }}</span>
+            </label>
+          </li>
+        </ul>
+      </ng-container>
+
+      <ng-container *ngIf="caseType === 'rag'">
+        <label for="answerText" style="font-weight: 600">Respuesta corregida</label>
+        <textarea
+          id="answerText"
+          name="answerText"
+          class="cv-field cv-field-serif"
+          style="margin-top: 0.375rem"
+          [(ngModel)]="answerText"
+          rows="10"
+          autocomplete="off"
+        ></textarea>
+        <p
+          *ngIf="uncitedPositions.length"
+          class="cv-notice cv-notice-amber"
+          style="margin-top: 0.5rem"
+          role="status"
+        >
+          Sigue citando posiciones sin bloque: {{ uncitedPositions.join(', ') }}.
+        </p>
+      </ng-container>
+    </div>
+
+    <div style="margin-top: 1.25rem">
+      <label for="justification" style="font-weight: 600">
+        Justificación
+        <span class="cv-label" style="font-weight: 400">({{ justificationState }})</span>
+      </label>
+      <textarea
+        id="justification"
+        name="justification"
+        class="cv-field"
+        style="margin-top: 0.375rem"
+        [(ngModel)]="justification"
+        rows="4"
+        autocomplete="off"
+        [attr.maxlength]="maxLength"
+        [attr.aria-required]="needsJustification"
+        aria-describedby="justification-help"
+        [placeholder]="placeholder"
+      ></textarea>
+      <p
+        id="justification-help"
+        class="cv-label flex justify-between gap-2"
+        style="margin-top: 0.25rem"
+      >
+        <span>Criterio o código, parte afectada y motivo.</span>
+        <span class="cv-num">{{ justification.length }}/{{ maxLength }}</span>
+      </p>
+    </div>
+  </fieldset>
+
+  <app-review-error
+    *ngIf="error"
+    class="block"
+    style="margin-top: 1rem"
+    [message]="error"
+    [traceId]="traceId"
+    [actionLabel]="staleError ? 'Ver el estado actual del expediente' : null"
+    (action)="stale.emit()"
+  ></app-review-error>
+
+  <div *ngIf="!confirming" style="margin-top: 1.25rem">
+    <button
+      #reviewButton
+      type="button"
+      class="cv-btn cv-btn-primary cv-btn-block"
+      (click)="review()"
+      [disabled]="!!blocker || submitting"
+    >
+      Revisar y confirmar
+    </button>
+    <p class="cv-signature">Firma: rol admin de Centinela, al confirmar.</p>
+    <p *ngIf="blocker" class="cv-label" style="margin-top: 0.5rem" aria-live="polite">
+      {{ blocker }}
+    </p>
+  </div>
+
+  <div
+    *ngIf="confirming && outcome"
+    #confirmation
+    tabindex="-1"
+    role="group"
+    aria-labelledby="confirm-title"
+    class="cv-confirm"
+    [class.is-reject]="outcome === 'reject'"
+  >
+    <p id="confirm-title" style="font-weight: 600">¿{{ verbs[outcome] }} este expediente?</p>
+    <p style="margin-top: 0.25rem; color: var(--cv-ink-2)">
+      {{ consequences[outcome] }} No podrás cambiarlo.
+    </p>
+    <div class="flex flex-wrap gap-2" style="margin-top: 0.875rem">
+      <button
+        type="button"
+        class="cv-btn flex-1"
+        [ngClass]="outcome === 'reject' ? 'cv-btn-danger' : 'cv-btn-primary'"
+        (click)="submit()"
+        [disabled]="submitting"
+      >
+        {{ submitting ? 'Registrando…' : verbs[outcome] + ' definitivamente' }}
+      </button>
+      <button type="button" class="cv-btn cv-btn-quiet" (click)="back()" [disabled]="submitting">
+        Volver
+      </button>
+    </div>
+  </div>
+</section>

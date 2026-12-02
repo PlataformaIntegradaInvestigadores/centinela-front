@@ -1,17 +1,19 @@
-<!-- component -->
-<div class="min-h-screen bg-gray-50/50 flex flex-col">
-  <app-sidebar />
-  <div class="p-4 xl:ml-80 flex min-h-screen flex-col">
-    <nav
-      class="block w-full max-w-full bg-transparent text-white shadow-none rounded-xl transition-all px-0 py-1"
-    >
-      <app-header />
-    </nav>
-    <main class="mt-12 flex-1">
-      <router-outlet></router-outlet>
-    </main>
-    <div class="text-blue-gray-600">
-      <app-footer />
+<div class="cv-admin">
+  <div class="cv-shell">
+    <a href="#contenido" class="sr-only focus:not-sr-only">Saltar al contenido</a>
+    <app-sidebar [open]="navOpen" (navigated)="navOpen = false"></app-sidebar>
+    <button
+      *ngIf="navOpen"
+      type="button"
+      class="cv-scrim"
+      aria-label="Cerrar el menú"
+      (click)="navOpen = false"
+    ></button>
+    <div class="cv-main">
+      <app-header [menuOpen]="navOpen" (menuToggle)="navOpen = !navOpen"></app-header>
+      <main id="contenido" class="cv-content" tabindex="-1">
+        <router-outlet></router-outlet>
+      </main>
     </div>
   </div>
 </div>

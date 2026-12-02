@@ -1,0 +1,113 @@
+<app-review-panel
+  heading="Por qué decidió así la política"
+  description="Lo que se registró en el momento de la decisión. Un cambio posterior de la política no altera esta explicación."
+>
+  <div *ngIf="loading" class="flex flex-col gap-3" aria-hidden="true">
+    <div class="cv-skeleton" style="height: 1rem; width: 60%"></div>
+    <div class="cv-skeleton" style="height: 5rem"></div>
+  </div>
+  <p *ngIf="loading" class="sr-only" role="status">Cargando la explicación…</p>
+
+  <app-review-error
+    *ngIf="error"
+    [message]="error"
+    [traceId]="traceId"
+    actionLabel="Reintentar"
+    (action)="load()"
+  ></app-review-error>
+
+  <ng-container *ngIf="explanation as ex">
+    <dl class="cv-kv">
+      <dt>Veredicto original</dt>
+      <dd>{{ verdictLabels[ex.verdict] ?? ex.verdict }}</dd>
+      <dt>Decidido</dt>
+      <dd>{{ ex.created_at | reviewDate }}</dd>
+      <dt>Política</dt>
+      <dd translate="no">{{ ex.policy.policy_id }} · {{ ex.policy.version }}</dd>
+    </dl>
+
+    <h3 class="cv-explain-title">Reglas activadas</h3>
+    <app-review-reasons [codes]="ex.reason_codes" [showCodes]="true"></app-review-reasons>
+
+    <h3 class="cv-explain-title">Parámetros de la política</h3>
+    <dl class="cv-kv">
+      <ng-container *ngFor="let row of rows(ex.policy.parameters)">
+        <dt>{{ row.key }}</dt>
+        <dd>{{ row.value | reviewNumber }}</dd>
+      </ng-container>
+    </dl>
+
+    <ng-container *ngIf="ex.applied_parameters">
+      <h3 class="cv-explain-title">Parámetros aplicados a esta salida</h3>
+      <dl class="cv-kv">
+        <ng-container *ngFor="let row of rows(ex.applied_parameters)">
+          <dt>{{ row.key }}</dt>
+          <dd>{{ row.value | reviewNumber }}</dd>
+        </ng-container>
+      </dl>
+    </ng-container>
+
+    <h3 class="cv-explain-title">Evidencia que vio la política</h3>
+    <p *ngIf="!ex.evidence" class="cv-notice cv-notice-neutral">
+      La evidencia protegida ya no se conserva por la política de retención. La explicación se basa
+      en los metadatos inmutables de la decisión.
+    </p>
+
+    <ng-container *ngIf="ex.evidence as ev">
+      <dl *ngIf="ex.case_type === 'qa'" class="cv-kv">
+        <dt>Pares generados</dt>
+        <dd>{{ ev.pair_count | reviewNumber }}</dd>
+        <dt>Fuentes con identificador</dt>
+        <dd translate="no">{{ (ev.source_article_ids ?? []).join(', ') || '—' }}</dd>
+      </dl>
+      <p *ngIf="ex.case_type === 'qa'" class="cv-label" style="margin-top: 0.5rem">
+        Las fuentes son de toda la respuesta; el registro no las atribuye a cada par.
+      </p>
+
+      <div *ngIf="ex.case_type === 'recommendation'" class="overflow-x-auto">
+        <table class="cv-table">
+          <caption class="sr-only">
+            Orden de la lista antes de la revisión
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col" class="is-right">Rango</th>
+              <th scope="col" class="is-right">Rango sin equidad</th>
+              <th scope="col" class="is-right">Relevancia</th>
+              <th scope="col" class="is-right">Novedad institucional</th>
+              <th scope="col" class="is-right">Puntaje</th>
+              <th scope="col">Selección</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of ev.ranking">
+              <td class="is-right cv-num">{{ row.rank }}</td>
+              <td class="is-right cv-num">{{ row.baseline_rank | reviewNumber }}</td>
+              <td class="is-right cv-num">{{ row.relevance_norm | reviewNumber }}</td>
+              <td class="is-right cv-num">{{ row.institution_novelty | reviewNumber }}</td>
+              <td class="is-right cv-num">{{ row.final_score | reviewNumber }}</td>
+              <td>{{ selectionLabel(row.selection_reason ?? undefined) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <ng-container *ngIf="ex.case_type === 'rag'">
+        <dl class="cv-kv">
+          <dt>Citas con bloque</dt>
+          <dd>{{ (ev.cited_positions ?? []).join(', ') || '—' }}</dd>
+          <dt>Citas sin bloque</dt>
+          <dd [class.cv-text-red]="!!ev.unresolved_positions?.length">
+            {{ (ev.unresolved_positions ?? []).join(', ') || '—' }}
+          </dd>
+        </dl>
+        <ol style="margin-top: 0.75rem">
+          <li *ngFor="let source of ev.sources" class="cv-label">
+            [{{ source.position }}] {{ source.title || source.cite_id }}
+            <span translate="no">· {{ source.cite_id }}</span>
+          </li>
+        </ol>
+      </ng-container>
+    </ng-container>
+  </ng-container>
+</app-review-panel>
