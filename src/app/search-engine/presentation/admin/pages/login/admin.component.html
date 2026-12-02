@@ -1,68 +1,105 @@
-<div class="flex justify-center items-center min-h-screen bg-gray-100">
-  <div class="bg-white shadow-lg rounded-lg p-8 max-w-md w-full">
-    <h1 class="text-3xl font-extrabold text-gray-800 mb-4 text-center">
-      Welcome to Centinela's Admin
-    </h1>
-    <p class="text-sm text-gray-600 mb-8 text-center">
-      Enter your credentials to access your account
-    </p>
+<div class="cv-admin cv-login">
+  <section class="cv-login-cover" aria-labelledby="cv-login-brand">
+    <img
+      class="cv-login-watermark"
+      src="assets/admin/escudo-epn-silueta.png"
+      alt=""
+      aria-hidden="true"
+    />
 
-    <form (ngSubmit)="login()" #loginForm="ngForm" class="space-y-4">
-      <div class="flex flex-col">
-        <label for="username" class="text-gray-700 font-medium mb-2">Username</label>
-        <div class="relative">
+    <div class="cv-login-cover-head">
+      <img
+        class="cv-login-crest"
+        src="assets/admin/escudo-epn-192.png"
+        width="83"
+        height="96"
+        alt="Escudo de la Escuela Politécnica Nacional"
+      />
+      <p class="cv-login-institution">Escuela Politécnica Nacional</p>
+    </div>
+
+    <div class="cv-login-cover-title">
+      <h1 id="cv-login-brand" class="cv-login-brand">Centinela</h1>
+      <p class="cv-login-lede">
+        Plataforma de investigación científica. Panel de administración de sus servicios y módulos.
+      </p>
+    </div>
+
+    <p class="cv-login-motto" lang="la">E scientia hominis salus</p>
+  </section>
+
+  <main class="cv-login-desk">
+    <form class="cv-login-sheet" (ngSubmit)="login()" #loginForm="ngForm" novalidate>
+      <span class="cv-stamp">Acceso restringido</span>
+      <h2 class="cv-login-title">Acceso al panel</h2>
+      <p class="cv-login-note">Ingrese con la cuenta de administrador de Centinela.</p>
+
+      <div class="cv-login-fields">
+        <div>
+          <label for="username" class="cv-label">Usuario</label>
           <input
             type="text"
             name="username"
             id="username"
+            class="cv-field"
+            autocomplete="username"
+            spellcheck="false"
+            autocapitalize="none"
             [(ngModel)]="username"
             #usernameInput="ngModel"
-            class="py-3 px-4 border border-gray-300 rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500"
+            [attr.aria-invalid]="usernameInput.invalid && usernameInput.touched"
+            aria-describedby="username-error"
             required
           />
-          <i class="far fa-user absolute left-3 top-3 text-gray-400"></i>
+          <p
+            id="username-error"
+            class="cv-login-field-error"
+            *ngIf="usernameInput.invalid && usernameInput.touched"
+          >
+            Escriba el usuario.
+          </p>
         </div>
-        <div *ngIf="usernameInput.invalid && usernameInput.touched" class="text-red-500 text-sm">
-          Username is required.
-        </div>
-      </div>
 
-      <div class="flex flex-col">
-        <label for="password" class="text-gray-700 font-medium mb-2">Password</label>
-        <div class="relative">
+        <div>
+          <label for="password" class="cv-label">Clave</label>
           <input
             type="password"
             name="password"
             id="password"
+            class="cv-field"
+            autocomplete="current-password"
             [(ngModel)]="password"
             #passwordInput="ngModel"
-            class="py-3 px-4 border border-gray-300 rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500"
+            [attr.aria-invalid]="passwordInput.invalid && passwordInput.touched"
+            aria-describedby="password-error"
             required
           />
-          <i class="fas fa-lock absolute left-3 top-3 text-gray-400"></i>
-        </div>
-        <div *ngIf="passwordInput.invalid && passwordInput.touched" class="text-red-500 text-sm">
-          Password is required.
+          <p
+            id="password-error"
+            class="cv-login-field-error"
+            *ngIf="passwordInput.invalid && passwordInput.touched"
+          >
+            Escriba la clave.
+          </p>
         </div>
       </div>
-      <div *ngIf="message" class="text-center text-red-600">
+
+      <p *ngIf="message" class="cv-notice cv-notice-red cv-login-error" role="alert">
         {{ message }}
-      </div>
+      </p>
+
       <button
         type="submit"
-        [disabled]="loginForm.invalid"
-        class="inline-flex items-center justify-center w-full py-3 px-6 bg-gradient-to-r from-blue-600 to-blue-700 text-white font-semibold rounded-lg shadow-md hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-all duration-200 transform hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+        class="cv-btn cv-btn-primary cv-login-submit"
+        [disabled]="loginForm.invalid || submitting"
       >
-        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
-          ></path>
-        </svg>
-        Login
+        {{ submitting ? 'Verificando…' : 'Ingresar' }}
       </button>
+
+      <div class="cv-login-signature">
+        <span>Firma: rol administrador</span>
+        <span>Centinela · EPN</span>
+      </div>
     </form>
-  </div>
+  </main>
 </div>

@@ -977,3 +977,231 @@ textarea.cv-field {
 .cv-admin .cv-resolution.is-expired {
   border-color: var(--cv-red);
 }
+
+/* ---------- Login: portada del expediente ---------- */
+/* La portada es la tapa en tinta del expediente; el formulario, la primera hoja sobre el escritorio. */
+.cv-admin.cv-login {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(24rem, 1fr);
+  min-height: 100vh;
+}
+.cv-admin .cv-login-cover {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2.5rem;
+  padding: 2.5rem 3.5rem;
+  overflow: hidden;
+  background: var(--cv-ink);
+  color: var(--cv-sheet);
+  isolation: isolate;
+}
+.cv-admin .cv-login-watermark {
+  position: absolute;
+  z-index: -1;
+  right: -9%;
+  bottom: -7%;
+  height: 96%;
+  width: auto;
+  opacity: 0.045;
+  pointer-events: none;
+  user-select: none;
+  animation: cv-login-settle-mark 1400ms var(--cv-ease) both;
+}
+.cv-admin .cv-login-cover-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid rgba(252, 251, 248, 0.16);
+}
+.cv-admin .cv-login-crest {
+  width: auto;
+  height: 3.5rem;
+}
+.cv-admin .cv-login-institution {
+  font-family: var(--cv-serif);
+  font-size: 1.0625rem;
+  font-weight: 500;
+  color: #c9cfdb;
+}
+.cv-admin .cv-login-cover-title {
+  margin-block: auto;
+  max-width: 34rem;
+}
+.cv-admin .cv-login-brand {
+  font-family: var(--cv-serif);
+  font-size: clamp(3.5rem, 7vw, 6rem);
+  font-weight: 600;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  color: var(--cv-sheet);
+}
+.cv-admin .cv-login-lede {
+  margin-top: 1.5rem;
+  max-width: 30rem;
+  font-family: var(--cv-serif);
+  font-size: 1.1875rem;
+  line-height: 1.55;
+  color: #c9cfdb;
+  text-wrap: pretty;
+}
+.cv-admin .cv-login-motto {
+  font-family: var(--cv-serif);
+  font-style: italic;
+  font-size: 0.9375rem;
+  color: #a3abbb;
+}
+.cv-admin .cv-login-desk {
+  display: grid;
+  place-items: center;
+  padding: 2.5rem 2rem;
+  background: var(--cv-desk);
+}
+.cv-admin .cv-login-sheet {
+  position: relative;
+  width: 100%;
+  max-width: 26rem;
+  padding: 2.25rem 2.25rem 1.75rem;
+  background: var(--cv-sheet);
+  border: 1px solid var(--cv-rule);
+  border-radius: var(--cv-radius);
+  animation: cv-login-settle 700ms var(--cv-ease) both;
+}
+.cv-admin .cv-login-title {
+  font-family: var(--cv-serif);
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+/* Sello impreso sobre el borde de la hoja, como en un expediente físico. */
+.cv-admin .cv-login-sheet > .cv-stamp {
+  position: absolute;
+  top: -0.875rem;
+  right: 1.5rem;
+  background: var(--cv-sheet);
+  color: var(--cv-ink);
+  font-size: 0.8125rem;
+  transform: rotate(-3deg);
+}
+.cv-admin .cv-login-note {
+  margin-top: 0.75rem;
+  color: var(--cv-ink-2);
+  text-wrap: pretty;
+}
+.cv-admin .cv-login-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 1.125rem;
+  margin-top: 1.75rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--cv-rule-soft);
+}
+.cv-admin .cv-login-fields .cv-label {
+  display: block;
+  margin-bottom: 0.375rem;
+}
+.cv-admin .cv-login-fields .cv-field {
+  min-height: 2.75rem;
+}
+.cv-admin .cv-login-fields .cv-field[aria-invalid='true'] {
+  border-color: var(--cv-red);
+}
+.cv-admin .cv-login-field-error {
+  margin-top: 0.375rem;
+  font-size: 0.8125rem;
+  color: #6e1d17;
+}
+.cv-admin .cv-login-error {
+  margin-top: 1.25rem;
+}
+.cv-admin .cv-login-submit {
+  width: 100%;
+  min-height: 2.75rem;
+  margin-top: 1.5rem;
+}
+.cv-admin .cv-login-signature {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-top: 2rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--cv-ink);
+  font-size: 0.8125rem;
+  color: var(--cv-ink-2);
+}
+.cv-admin .cv-login-signature span:last-child {
+  color: var(--cv-ink-3);
+}
+@keyframes cv-login-settle {
+  from {
+    opacity: 0.4;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes cv-login-settle-mark {
+  from {
+    transform: scale(1.05);
+  }
+  to {
+    transform: none;
+  }
+}
+@media (max-width: 960px) {
+  .cv-admin.cv-login {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cv-admin .cv-login-cover {
+    gap: 1.75rem;
+    padding: 1.5rem 1.25rem 2rem;
+  }
+  .cv-admin .cv-login-cover-head {
+    padding-bottom: 1rem;
+  }
+  .cv-admin .cv-login-crest {
+    height: 2.75rem;
+  }
+  .cv-admin .cv-login-brand {
+    font-size: 3.25rem;
+  }
+  .cv-admin .cv-login-lede {
+    margin-top: 0.875rem;
+    font-size: 1.0625rem;
+  }
+  .cv-admin .cv-login-watermark {
+    right: -30%;
+    bottom: -40%;
+    height: 160%;
+  }
+  .cv-admin .cv-login-desk {
+    align-items: start;
+    padding: 1.5rem 1rem 3rem;
+  }
+  .cv-admin .cv-login-sheet {
+    padding: 1.5rem 1.25rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cv-admin .cv-login-sheet,
+  .cv-admin .cv-login-watermark {
+    animation: none;
+  }
+}
+
+/* ---------- Marca del rail ---------- */
+.cv-admin .cv-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.cv-admin .cv-brand-crest {
+  flex: none;
+  width: auto;
+  height: 2.5rem;
+}

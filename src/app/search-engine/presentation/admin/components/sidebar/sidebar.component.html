@@ -1,7 +1,16 @@
 <nav class="cv-rail" [class.is-open]="open" aria-label="Panel de administración">
-  <a routerLink="main-content" class="block" (click)="navigated.emit()">
-    <span class="cv-wordmark">Centinela</span>
-    <span class="cv-wordmark-sub block">Panel de administración</span>
+  <a routerLink="main-content" class="cv-brand" (click)="navigated.emit()">
+    <img
+      class="cv-brand-crest"
+      src="assets/admin/escudo-epn-80.png"
+      width="35"
+      height="40"
+      alt=""
+    />
+    <span>
+      <span class="cv-wordmark block">Centinela</span>
+      <span class="cv-wordmark-sub block">Panel de administración</span>
+    </span>
   </a>
 
   <ul class="cv-nav">

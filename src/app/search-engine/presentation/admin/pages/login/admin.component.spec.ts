@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 
 import { AdminComponent } from './admin.component';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
@@ -75,12 +75,43 @@ describe('AdminComponent', () => {
   });
 
   it('shows the error message and stores nothing when the login fails', () => {
-    authSpy.login.and.returnValue(throwError(() => ({ error: { message: 'Invalid Credentials' } })));
+    authSpy.login.and.returnValue(
+      throwError(() => ({ error: { message: 'Invalid Credentials' } })),
+    );
 
     component.login();
 
     expect(component.message).toBe('Invalid Credentials');
     expect(sessionStorage.getItem('adminToken')).toBeNull();
     expect(navigateSpy).not.toHaveBeenCalled();
+  });
+
+  it('explains the failure when the backend sends no message', () => {
+    authSpy.login.and.returnValue(throwError(() => ({ status: 0 })));
+
+    component.login();
+
+    expect(component.message).toContain('No se pudo iniciar sesión');
+    expect(component.submitting).toBeFalse();
+  });
+
+  it('ignores a second submit while the first one is in flight', () => {
+    authSpy.login.and.returnValue(new Subject<never>());
+
+    component.login();
+    component.login();
+
+    expect(authSpy.login).toHaveBeenCalledTimes(1);
+    expect(component.submitting).toBeTrue();
+  });
+
+  it('clears the previous error when the user tries again', () => {
+    component.message = 'Invalid Credentials';
+    authSpy.login.and.returnValue(of({ message: 'ok', token: 'adm-1', expires_in: 3600 }));
+
+    component.login();
+
+    expect(component.message).toBe('');
+    expect(component.submitting).toBeFalse();
   });
 });
