@@ -2,7 +2,7 @@
   <section class="cv-login-cover" aria-labelledby="cv-login-brand">
     <img
       class="cv-login-watermark"
-      src="assets/admin/escudo-epn-silueta.png"
+      src="assets/admin/centinela-buho-silueta.png"
       alt=""
       aria-hidden="true"
     />
@@ -10,12 +10,12 @@
     <div class="cv-login-cover-head">
       <img
         class="cv-login-crest"
-        src="assets/admin/escudo-epn-192.png"
+        src="assets/admin/centinela-buho-192.png"
         width="83"
         height="96"
-        alt="Escudo de la Escuela Politécnica Nacional"
+        alt="Búho de Centinela"
       />
-      <p class="cv-login-institution">Escuela Politécnica Nacional</p>
+      <p class="cv-login-institution">Plataforma integrada de investigadores</p>
     </div>
 
     <div class="cv-login-cover-title">
@@ -25,7 +25,7 @@
       </p>
     </div>
 
-    <p class="cv-login-motto" lang="la">E scientia hominis salus</p>
+    <p class="cv-login-motto">Centinela V3</p>
   </section>
 
   <main class="cv-login-desk">
@@ -62,18 +62,35 @@
 
         <div>
           <label for="password" class="cv-label">Clave</label>
-          <input
-            type="password"
-            name="password"
-            id="password"
-            class="cv-field"
-            autocomplete="current-password"
-            [(ngModel)]="password"
-            #passwordInput="ngModel"
-            [attr.aria-invalid]="passwordInput.invalid && passwordInput.touched"
-            aria-describedby="password-error"
-            required
-          />
+          <div class="cv-login-secret">
+            <input
+              [type]="showPassword ? 'text' : 'password'"
+              name="password"
+              id="password"
+              class="cv-field"
+              autocomplete="current-password"
+              [(ngModel)]="password"
+              #passwordInput="ngModel"
+              [attr.aria-invalid]="passwordInput.invalid && passwordInput.touched"
+              aria-describedby="password-error"
+              required
+            />
+            <button
+              type="button"
+              class="cv-login-reveal"
+              (click)="showPassword = !showPassword"
+              [attr.aria-pressed]="showPassword"
+              aria-controls="password"
+              [attr.aria-label]="showPassword ? 'Ocultar clave' : 'Mostrar clave'"
+              [title]="showPassword ? 'Ocultar clave' : 'Mostrar clave'"
+            >
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+                <path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z" />
+                <circle cx="12" cy="12" r="3" />
+                <path *ngIf="showPassword" d="M4 20 20 4" />
+              </svg>
+            </button>
+          </div>
           <p
             id="password-error"
             class="cv-login-field-error"
@@ -98,7 +115,7 @@
 
       <div class="cv-login-signature">
         <span>Firma: rol administrador</span>
-        <span>Centinela · EPN</span>
+        <span>Centinela</span>
       </div>
     </form>
   </main>

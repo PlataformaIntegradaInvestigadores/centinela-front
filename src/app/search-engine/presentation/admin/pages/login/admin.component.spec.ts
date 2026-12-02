@@ -105,6 +105,24 @@ describe('AdminComponent', () => {
     expect(component.submitting).toBeTrue();
   });
 
+  it('shows and hides the password with the reveal button', () => {
+    const input = fixture.nativeElement.querySelector('#password') as HTMLInputElement;
+    const reveal = fixture.nativeElement.querySelector('.cv-login-reveal') as HTMLButtonElement;
+    expect(input.type).toBe('password');
+    expect(reveal.getAttribute('aria-pressed')).toBe('false');
+    expect(reveal.getAttribute('aria-label')).toBe('Mostrar clave');
+
+    reveal.click();
+    fixture.detectChanges();
+    expect(input.type).toBe('text');
+    expect(reveal.getAttribute('aria-pressed')).toBe('true');
+    expect(reveal.getAttribute('aria-label')).toBe('Ocultar clave');
+
+    reveal.click();
+    fixture.detectChanges();
+    expect(input.type).toBe('password');
+  });
+
   it('clears the previous error when the user tries again', () => {
     component.message = 'Invalid Credentials';
     authSpy.login.and.returnValue(of({ message: 'ok', token: 'adm-1', expires_in: 3600 }));

@@ -16,6 +16,7 @@ export class AdminComponent {
   password: string = '';
   message: string = '';
   submitting = false;
+  showPassword = false;
 
   constructor(
     private AuthenticationService: AuthenticationService,
