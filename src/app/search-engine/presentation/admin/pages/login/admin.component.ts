@@ -3,6 +3,9 @@ import { Router } from '@angular/router';
 import { AuthenticationService } from 'src/app/search-engine/domain/services/authentication.service';
 import { AdminSessionService } from 'src/app/search-engine/domain/services/admin-session.service';
 
+const FALLBACK_ERROR =
+  'No se pudo iniciar sesión. Revise el usuario y la clave e intente de nuevo.';
+
 @Component({
   selector: 'app-admin',
   templateUrl: './admin.component.html',
@@ -12,6 +15,8 @@ export class AdminComponent {
   username: string = '';
   password: string = '';
   message: string = '';
+  submitting = false;
+  showPassword = false;
 
   constructor(
     private AuthenticationService: AuthenticationService,
@@ -20,8 +25,12 @@ export class AdminComponent {
   ) {}
 
   login() {
+    if (this.submitting) return;
+    this.submitting = true;
+    this.message = '';
     this.AuthenticationService.login(this.username, this.password).subscribe({
       next: (success) => {
+        this.submitting = false;
         if (success) {
           if (success.token) {
             this.adminSession.start(success.token, success.expires_in);
@@ -33,8 +42,8 @@ export class AdminComponent {
         }
       },
       error: (error) => {
-        this.message = error.error.message;
-        console.log(error.error.message);
+        this.submitting = false;
+        this.message = error?.error?.message || FALLBACK_ERROR;
       },
     });
   }
