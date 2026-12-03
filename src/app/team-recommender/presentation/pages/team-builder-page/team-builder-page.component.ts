@@ -6,9 +6,12 @@ import {
   catchError,
   debounceTime,
   distinctUntilChanged,
+  exhaustMap,
+  filter,
   finalize,
   map,
   switchMap,
+  take,
   tap,
 } from 'rxjs/operators';
 import {
@@ -26,7 +29,9 @@ import {
 import {
   AuthorSearchResult,
   RecommendResponse,
+  RecommendReviewTicket,
   RecommenderError,
+  isRecommendReviewTicket,
 } from '../../../domain/entities/team-recommendation.interface';
 import { TeamRecommenderService } from '../../../domain/services/team-recommender.service';
 
@@ -41,6 +46,9 @@ export const SEARCH_PLACEHOLDER = 'E.g. Last name First name';
 export const TOP_K_OPTIONS = [5, 10, 20] as const;
 
 /** Resultado del autocompletado: null = consulta demasiado corta (no se busca). */
+/** Intervalo de sondeo de una lista retenida para revisión humana. */
+export const REVIEW_POLL_MS = 15_000;
+
 type SearchOutcome = { results: AuthorSearchResult[]; error: boolean } | null;
 
 /**
@@ -90,6 +98,8 @@ export class TeamBuilderPageComponent implements OnInit, OnDestroy {
   fairnessEnabled = true;
 
   loading = false;
+  /** La lista quedó retenida por governance-service y se consulta hasta que se resuelva. */
+  underReview = false;
   error: RecommenderError | null = null;
   response: RecommendResponse | null = null;
   elapsedMs: number | null = null;
@@ -313,6 +323,9 @@ export class TeamBuilderPageComponent implements OnInit, OnDestroy {
           fairness: { enabled: fairness },
         })
         .pipe(
+          switchMap((result) =>
+            isRecommendReviewTicket(result) ? this.awaitReview(result) : of(result),
+          ),
           tap((response) => {
             this.response = response;
             this.appliedFairness = fairness;
@@ -324,8 +337,25 @@ export class TeamBuilderPageComponent implements OnInit, OnDestroy {
             this.elapsedMs = null;
             return EMPTY;
           }),
-          finalize(() => (this.loading = false)),
+          finalize(() => {
+            this.loading = false;
+            this.underReview = false;
+          }),
         );
     });
+  }
+
+  /**
+   * Sondea la revisión cada REVIEW_POLL_MS hasta que se libere (200); un 403 corta el sondeo.
+   * Cambiar el equipo cancela la espera, porque la nueva consulta reemplaza a esta.
+   * shortcut: el ticket vive solo en memoria; al recargar la página se pierde la espera.
+   */
+  private awaitReview(ticket: RecommendReviewTicket): Observable<RecommendResponse> {
+    this.underReview = true;
+    return timer(REVIEW_POLL_MS, REVIEW_POLL_MS).pipe(
+      exhaustMap(() => this.recommender.pollReview(ticket)),
+      filter((released): released is RecommendResponse => released !== null),
+      take(1),
+    );
   }
 }

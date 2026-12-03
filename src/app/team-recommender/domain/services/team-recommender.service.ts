@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 
 import { environment } from 'src/environments/environment';
@@ -8,8 +8,10 @@ import {
   AuthorSearchResponse,
   RecommendRequest,
   RecommendResponse,
+  RecommendReviewTicket,
   RecommenderError,
   RecommenderHealth,
+  isRecommendReviewTicket,
 } from '../entities/team-recommendation.interface';
 
 /** Estados HTTP con los que el proxy (ng serve / gateway) indica que el backend no responde. */
@@ -29,6 +31,7 @@ const UNAVAILABLE_STATUSES = [0, 502, 503, 504];
 })
 export class TeamRecommenderService {
   private readonly baseUrl = environment.apiRecommender;
+  private readonly governanceUrl = environment.apiGovernance;
 
   constructor(private http: HttpClient) {}
 
@@ -43,8 +46,42 @@ export class TeamRecommenderService {
       .pipe(map((response) => response.results ?? []));
   }
 
-  recommend(request: RecommendRequest): Observable<RecommendResponse> {
-    return this.http.post<RecommendResponse>(`${this.baseUrl}/recommend`, request);
+  /**
+   * Con el gateway enrutando /recommend por governance-service, la respuesta puede ser la
+   * lista (200) o un ticket de revisión (202). Una denegación llega como error 403.
+   */
+  recommend(request: RecommendRequest): Observable<RecommendResponse | RecommendReviewTicket> {
+    return this.http
+      .post<RecommendResponse | RecommendReviewTicket>(`${this.baseUrl}/recommend`, request, {
+        observe: 'response',
+      })
+      .pipe(
+        map((response) => {
+          const body = response.body as RecommendResponse | RecommendReviewTicket;
+          if (response.status === 202 && !isRecommendReviewTicket(body)) {
+            throw new Error('202 without a review ticket');
+          }
+          return body;
+        }),
+      );
+  }
+
+  /**
+   * Consulta una revisión pendiente. Emite la lista liberada (200) o null mientras sigue
+   * pendiente (202). El rechazo, el vencimiento y un ticket inválido llegan como 403.
+   */
+  pollReview(ticket: RecommendReviewTicket): Observable<RecommendResponse | null> {
+    return this.http
+      .get<RecommendResponse | { review_id: string }>(
+        `${this.governanceUrl}/governed/recommender/reviews/${encodeURIComponent(ticket.review_id)}`,
+        {
+          headers: new HttpHeaders({ Authorization: `Bearer ${ticket.review_token}` }),
+          observe: 'response',
+        },
+      )
+      .pipe(
+        map((response) => (response.status === 202 ? null : (response.body as RecommendResponse))),
+      );
   }
 
   /** Traduce un error HTTP del recomendador a un mensaje en inglés para la UI. */
@@ -58,6 +95,15 @@ export class TeamRecommenderService {
         message:
           'Could not connect to the recommendation service. Try again in a few minutes; if ' +
           'the problem persists, check that ethical-recommender-service is running.',
+        unknownIds: [],
+      };
+    }
+    if (error.status === 403 && error.error?.code === 'RECOMMENDATION_DENIED') {
+      return {
+        kind: 'denied',
+        message:
+          'The governance policy withheld this recommendation, or a reviewer rejected it. ' +
+          'Adjust the team or try again later.',
         unknownIds: [],
       };
     }

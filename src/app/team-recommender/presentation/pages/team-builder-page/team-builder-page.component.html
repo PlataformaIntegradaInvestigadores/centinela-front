@@ -218,11 +218,13 @@
                 [spin]="loading"
               ></fa-icon>
               {{
-                loading
-                  ? 'Computing recommendations…'
-                  : response
-                    ? 'Update recommendations'
-                    : 'Recommend collaborators'
+                underReview
+                  ? 'In review…'
+                  : loading
+                    ? 'Computing recommendations…'
+                    : response
+                      ? 'Update recommendations'
+                      : 'Recommend collaborators'
               }}
             </button>
           </div>
@@ -251,18 +253,35 @@
               {{
                 error.kind === 'unavailable'
                   ? 'Recommendation service unavailable'
-                  : 'Could not generate the recommendation'
+                  : error.kind === 'denied'
+                    ? 'Recommendation withheld'
+                    : 'Could not generate the recommendation'
               }}
             </p>
             <p class="mt-0.5">{{ error.message }}</p>
           </div>
         </div>
 
+        <!-- Retenida para revisión humana -->
+        <p
+          *ngIf="underReview"
+          class="review-note mb-4 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900"
+          role="status"
+          aria-live="polite"
+        >
+          A supervisor is reviewing this recommendation before it is shown. This page checks again
+          every 15 seconds; changing the team cancels the wait.
+        </p>
+
         <!-- Cargando -->
         <div *ngIf="loading && !response" class="loading-state" aria-live="polite" aria-busy="true">
           <div class="mb-4 flex items-center gap-2 text-sm text-gray-600">
             <fa-icon [icon]="faSpinner" [spin]="true" class="text-primary_tailwind"></fa-icon>
-            Computing the team centroid and applying the fairness re-ranking…
+            {{
+              underReview
+                ? 'Waiting for the supervisor’s decision…'
+                : 'Computing the team centroid and applying the fairness re-ranking…'
+            }}
           </div>
           <div class="space-y-3">
             <div
@@ -330,6 +349,14 @@
               Updating…
             </span>
           </div>
+
+          <p
+            *ngIf="response.governance?.modified"
+            class="governance-note mb-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900"
+          >
+            A supervisor removed some candidates before release. The fairness metrics below describe
+            the original list.
+          </p>
 
           <div
             *ngIf="!hasResults"

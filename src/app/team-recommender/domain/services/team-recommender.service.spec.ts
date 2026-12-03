@@ -4,7 +4,11 @@ import { HttpClientTestingModule, HttpTestingController } from '@angular/common/
 
 import { TeamRecommenderService } from './team-recommender.service';
 import { environment } from 'src/environments/environment';
-import { RecommendResponse } from '../entities/team-recommendation.interface';
+import {
+  RecommendResponse,
+  RecommendReviewTicket,
+  isRecommendReviewTicket,
+} from '../entities/team-recommendation.interface';
 
 describe('TeamRecommenderService', () => {
   let service: TeamRecommenderService;
@@ -54,13 +58,54 @@ describe('TeamRecommenderService', () => {
 
   it('recommend POSTs the payload', () => {
     const body = { author_ids: ['1', '2'], top_k: 10, fairness: { enabled: true } };
-    let response: RecommendResponse | undefined;
+    let response: RecommendResponse | RecommendReviewTicket | undefined;
     service.recommend(body).subscribe((r) => (response = r));
     const req = httpMock.expectOne(`${base}/recommend`);
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual(body);
     req.flush({ model: 'm', team: [], recommendations: [] });
-    expect(response?.model).toBe('m');
+    expect(response && !isRecommendReviewTicket(response) ? response.model : null).toBe('m');
+  });
+
+  describe('governed recommendations', () => {
+    const ticket = { review_id: 'case 1', review_token: 'synthetic-ticket' };
+    const pollUrl = `${environment.apiGovernance}/governed/recommender/reviews/case%201`;
+
+    it('returns the review ticket of a 202', () => {
+      let response: RecommendResponse | RecommendReviewTicket | undefined;
+      service.recommend({ author_ids: ['1'], top_k: 5 }).subscribe((r) => (response = r));
+      httpMock
+        .expectOne(`${base}/recommend`)
+        .flush(ticket, { status: 202, statusText: 'Accepted' });
+      expect(response).toEqual(ticket);
+      expect(isRecommendReviewTicket(response!)).toBeTrue();
+    });
+
+    it('fails a 202 without a ticket', () => {
+      let failure: unknown;
+      service.recommend({ author_ids: ['1'], top_k: 5 }).subscribe({ error: (e) => (failure = e) });
+      httpMock
+        .expectOne(`${base}/recommend`)
+        .flush({ review_id: 'x' }, { status: 202, statusText: 'Accepted' });
+      expect(String(failure)).toContain('202 without a review ticket');
+    });
+
+    it('polls with the review token and emits null while pending', () => {
+      let polled: RecommendResponse | null | undefined;
+      service.pollReview(ticket).subscribe((r) => (polled = r));
+      const req = httpMock.expectOne(pollUrl);
+      expect(req.request.method).toBe('GET');
+      expect(req.request.headers.get('Authorization')).toBe('Bearer synthetic-ticket');
+      req.flush({ review_id: 'case 1' }, { status: 202, statusText: 'Accepted' });
+      expect(polled).toBeNull();
+    });
+
+    it('emits the released list', () => {
+      let polled: RecommendResponse | null | undefined;
+      service.pollReview(ticket).subscribe((r) => (polled = r));
+      httpMock.expectOne(pollUrl).flush({ model: 'm', team: [], recommendations: [] });
+      expect(polled?.model).toBe('m');
+    });
   });
 
   describe('toRecommenderError', () => {
@@ -108,6 +153,15 @@ describe('TeamRecommenderService', () => {
       expect(plain500.kind).toBe('unexpected');
       expect(plain500.message).toContain('500');
       expect(service.toRecommenderError(httpError(500, { detail: 'x' })).kind).toBe('unexpected');
+    });
+
+    it('maps a governance denial to denied, and other 403s to unexpected', () => {
+      const denied = service.toRecommenderError(
+        httpError(403, { code: 'RECOMMENDATION_DENIED', trace_id: 't' }),
+      );
+      expect(denied.kind).toBe('denied');
+      expect(denied.message).toContain('governance policy');
+      expect(service.toRecommenderError(httpError(403, { detail: 'x' })).kind).toBe('unexpected');
     });
 
     it('maps non-HTTP errors to unexpected', () => {
