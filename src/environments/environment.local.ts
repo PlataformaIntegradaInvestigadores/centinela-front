@@ -11,5 +11,7 @@ export const environment = {
   apiRecommender: '/api/recommender',
   // governance-service. gateway-service rewrites /api/governance/* to /api/v1/*.
   apiGovernance: '/api/governance',
+  // Governed RAG: gateway-service sends POST /api/rag/ask to governance-service.
+  apiRag: '/api/rag',
   wsUrl: `${window.location.protocol === 'https:' ? 'wss://' : 'ws://'}${window.location.host}/ws`,
 };
