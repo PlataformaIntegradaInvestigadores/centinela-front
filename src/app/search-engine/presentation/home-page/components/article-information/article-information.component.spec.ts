@@ -2,6 +2,7 @@ import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { of, throwError, NEVER } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ArticleInformationComponent } from './article-information.component';
 import { ArticleService } from '../../../../domain/services/article.service';
 import { LLMSearchService } from '../../../../domain/services/llm_search.service';
@@ -34,6 +35,7 @@ describe('ArticleInformationComponent', () => {
     articleServiceSpy.getSearchFilters.and.returnValue(of({ years: [] }));
     llmSearchServiceSpy = jasmine.createSpyObj('LLMSearchService', [
       'generateQa',
+      'pollQaReview',
       'documentsFromArticles',
     ]);
     llmSearchServiceSpy.documentsFromArticles.and.callFake((articles: any[], limit = 3) =>
@@ -110,6 +112,86 @@ describe('ArticleInformationComponent', () => {
       expect(component.qaLoading).toBeFalse();
       expect(component.showQaCard).toBeFalse();
     }));
+
+    describe('governed review (202)', () => {
+      const ticket = { review_id: 'r-1', review_token: 'tok' };
+
+      it('shows the review state and polls until the answers are released', fakeAsync(() => {
+        llmSearchServiceSpy.generateQa.and.returnValue(of(ticket));
+        llmSearchServiceSpy.pollQaReview.and.returnValues(
+          of(null),
+          of({ status: 'success', qa_pairs: [{ question: 'Q1', answer: 'A1' }] }),
+        );
+        component.ngOnInit();
+        component.articles$.subscribe();
+
+        expect(component.qaUnderReview).toBeTrue();
+        expect(component.qaLoading).toBeFalse();
+        expect(component.showQaCard).toBeTrue();
+        expect(llmSearchServiceSpy.pollQaReview).not.toHaveBeenCalled();
+
+        tick(15_000);
+        expect(llmSearchServiceSpy.pollQaReview).toHaveBeenCalledWith(ticket);
+        expect(component.qaUnderReview).toBeTrue();
+
+        tick(15_000);
+        expect(component.qaUnderReview).toBeFalse();
+        expect(component.qaPairs).toEqual([{ question: 'Q1', answer: 'A1' }]);
+
+        tick(60_000);
+        expect(llmSearchServiceSpy.pollQaReview).toHaveBeenCalledTimes(2);
+      }));
+
+      it('does not time out while the review is pending', fakeAsync(() => {
+        llmSearchServiceSpy.generateQa.and.returnValue(of(ticket));
+        llmSearchServiceSpy.pollQaReview.and.returnValue(of(null));
+        component.ngOnInit();
+        component.articles$.subscribe();
+        tick(180_000);
+        expect(component.qaUnderReview).toBeTrue();
+        expect(component.showQaCard).toBeTrue();
+        component.ngOnDestroy();
+      }));
+
+      it('hides the card when the review is rejected or expires (403)', fakeAsync(() => {
+        llmSearchServiceSpy.generateQa.and.returnValue(of(ticket));
+        llmSearchServiceSpy.pollQaReview.and.returnValue(
+          throwError(() => new HttpErrorResponse({ status: 403 })),
+        );
+        component.ngOnInit();
+        component.articles$.subscribe();
+        tick(15_000);
+        expect(component.qaUnderReview).toBeFalse();
+        expect(component.showQaCard).toBeFalse();
+      }));
+
+      it('stops polling when the query changes', fakeAsync(() => {
+        llmSearchServiceSpy.generateQa.and.returnValue(of(ticket));
+        llmSearchServiceSpy.pollQaReview.and.returnValue(of(null));
+        component.ngOnInit();
+        component.articles$.subscribe();
+        llmSearchServiceSpy.generateQa.and.returnValue(NEVER);
+        component.query = 'ml';
+        component.ngOnChanges({
+          query: { currentValue: 'ml', previousValue: 'ai', firstChange: false, isFirstChange: () => false },
+        } as any);
+        tick(15_000);
+        expect(llmSearchServiceSpy.pollQaReview).not.toHaveBeenCalled();
+        component.ngOnDestroy();
+        tick(90_000);
+      }));
+    });
+
+    it('hides the QA card when generation is denied (403)', (done) => {
+      llmSearchServiceSpy.generateQa.and.returnValue(
+        throwError(() => new HttpErrorResponse({ status: 403 })),
+      );
+      component.ngOnInit();
+      component.articles$.subscribe(() => {
+        expect(component.showQaCard).toBeFalse();
+        done();
+      });
+    });
 
     it('hides the QA card when generation returns no pairs', (done) => {
       llmSearchServiceSpy.generateQa.and.returnValue(
