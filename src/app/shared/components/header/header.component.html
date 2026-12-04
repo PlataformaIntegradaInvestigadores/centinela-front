@@ -81,6 +81,13 @@
             <span>Corpus y tendencias</span>
           </a>
         </div>
+        <!-- Governed RAG -->
+        <div class="nav-item" *ngIf="!showLogin && isUser()">
+          <a routerLink="/home/ask" routerLinkActive="active" class="nav-link">
+            <fa-icon [icon]="faBookOpen" class="nav-icon"></fa-icon>
+            <span>Ask the corpus</span>
+          </a>
+        </div>
         <!-- Group Recommendations-->
         <div class="nav-item" *ngIf="!showLogin && isUser()">
           <a routerLink="/home/recommendations" routerLinkActive="active" class="nav-link">

@@ -21,6 +21,7 @@ const ADMIN_ROUTES =
 // governance-service supervision API (ADR 0005). Requester routes (`governed/`) use their own
 // review token and the health check is public.
 const GOVERNANCE_ADMIN_ROUTES = /\/api\/governance\/(?!governed\/|health)/;
+const GOVERNED_REQUESTER_ROUTES = /\/api\/governance\/governed\//;
 
 @Injectable()
 export class AuthInterceptor implements HttpInterceptor {
@@ -36,9 +37,13 @@ export class AuthInterceptor implements HttpInterceptor {
   ) {}
 
   intercept(request: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
-    // Agregar token de autorización si existe
+    // Agregar token de autorización si existe. Las rutas del solicitante de la gobernanza
+    // llevan su propia credencial (review_token del Q&A retenido) y no se reemplaza.
     const token = localStorage.getItem('accessToken');
-    if (token) {
+    if (
+      token &&
+      !(GOVERNED_REQUESTER_ROUTES.test(request.url) && request.headers.has('Authorization'))
+    ) {
       request = this.addTokenHeader(request, token);
     }
 

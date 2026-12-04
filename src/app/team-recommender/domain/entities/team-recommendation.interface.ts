@@ -86,6 +86,16 @@ export interface RecommendDiagnostics {
   cap_relaxations: number;
 }
 
+/**
+ * Lo añade governance-service cuando un revisor quitó candidatos antes de liberar la lista.
+ * Las métricas de equidad siguen describiendo la lista original.
+ */
+export interface GovernanceModification {
+  modified: true;
+  jaccard_divergence: number;
+  metrics_describe_original: true;
+}
+
 export interface RecommendResponse {
   model: string;
   team: ResearcherOut[];
@@ -94,6 +104,19 @@ export interface RecommendResponse {
   fairness_metrics: Partial<FairnessMetrics>;
   diagnostics: Partial<RecommendDiagnostics>;
   parameters: Record<string, unknown>;
+  governance?: GovernanceModification;
+}
+
+/** 202 de governance-service: la lista quedó retenida para revisión humana. */
+export interface RecommendReviewTicket {
+  review_id: string;
+  review_token: string;
+}
+
+export function isRecommendReviewTicket(
+  result: RecommendResponse | RecommendReviewTicket,
+): result is RecommendReviewTicket {
+  return 'review_token' in result;
 }
 
 export interface RecommenderHealth {
@@ -104,7 +127,8 @@ export interface RecommenderHealth {
   metadata_source: string;
 }
 
-export type RecommenderErrorKind = 'unavailable' | 'unknown_ids' | 'invalid' | 'unexpected';
+export type RecommenderErrorKind =
+  'unavailable' | 'unknown_ids' | 'invalid' | 'denied' | 'unexpected';
 
 /** Error del recomendador ya traducido para la UI. */
 export interface RecommenderError {

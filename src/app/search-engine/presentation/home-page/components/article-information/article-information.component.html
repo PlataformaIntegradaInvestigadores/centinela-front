@@ -124,7 +124,9 @@
     <section class="qa-overview-card mb-3 w-full" *ngIf="showQaCard" aria-live="polite">
       <div class="qa-overview-inner">
         <div class="qa-overview-header">
-          <span class="qa-overview-label">{{ qaLoading ? 'Generating' : 'Q&A overview' }}</span>
+          <span class="qa-overview-label">{{
+            qaLoading ? 'Generating' : qaUnderReview ? 'In review' : 'Q&A overview'
+          }}</span>
           <span class="qa-overview-dots" *ngIf="qaLoading" aria-hidden="true">
             <span></span><span></span><span></span>
           </span>
@@ -136,6 +138,11 @@
           <div class="qa-skeleton-line w-4/5"></div>
           <div class="qa-skeleton-line w-2/3"></div>
         </div>
+
+        <p class="qa-review-note" *ngIf="qaUnderReview">
+          These generated answers are waiting for a supervisor's review. They will appear here once
+          approved.
+        </p>
 
         <ul class="qa-pairs" *ngIf="!qaLoading && qaPairs.length > 0">
           <li *ngFor="let pair of qaPairs; let i = index">

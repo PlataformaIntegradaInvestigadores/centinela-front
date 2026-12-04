@@ -1,5 +1,11 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpRequest, HttpErrorResponse, HttpHandler, HttpEvent } from '@angular/common/http';
+import {
+  HttpRequest,
+  HttpErrorResponse,
+  HttpHandler,
+  HttpEvent,
+  HttpHeaders,
+} from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { AuthInterceptor } from './auth.interceptor';
@@ -47,6 +53,20 @@ describe('AuthInterceptor', () => {
     const sentReq: HttpRequest<unknown> = (handler.handle as jasmine.Spy).calls.mostRecent()
       .args[0];
     expect(sentReq.headers.get('Authorization')).toBe('Bearer tok-1');
+  });
+
+  it('keeps the review token of a governed requester route', () => {
+    localStorage.setItem('accessToken', 'tok-1');
+    const handler = fakeHandler(of({} as HttpEvent<unknown>));
+    const req = new HttpRequest('GET', '/api/governance/governed/qa/reviews/r-1', {
+      headers: new HttpHeaders({ Authorization: 'Bearer review-tok' }),
+    });
+
+    interceptor.intercept(req, handler).subscribe();
+
+    const sentReq: HttpRequest<unknown> = (handler.handle as jasmine.Spy).calls.mostRecent()
+      .args[0];
+    expect(sentReq.headers.get('Authorization')).toBe('Bearer review-tok');
   });
 
   it('passes requests through unmodified when there is no token', () => {
