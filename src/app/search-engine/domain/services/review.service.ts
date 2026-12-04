@@ -22,7 +22,7 @@ export class ReviewService {
 
   constructor(private http: HttpClient) {}
 
-  /** Proposed `GET /review-cases` (not yet in the service; see docs/admin-review.md). */
+  /** `GET /review-cases/`: metadata only, ordered by deadline (governance-service ADR 0011). */
   listCases(query: ReviewCaseQuery = {}): Observable<ReviewCasePage> {
     let params = new HttpParams();
     if (query.status) {
@@ -39,7 +39,7 @@ export class ReviewService {
     }
     return this.http
       .get<ReviewCasePage>(`${this.root}/`, { params })
-      .pipe(catchError((error) => throwError(() => toGovernanceError(error, true))));
+      .pipe(catchError((error) => throwError(() => toGovernanceError(error))));
   }
 
   getCase(caseId: string): Observable<ReviewCase> {
@@ -64,7 +64,7 @@ export class ReviewService {
   }
 }
 
-export function toGovernanceError(error: HttpErrorResponse, isList = false): GovernanceError {
+export function toGovernanceError(error: HttpErrorResponse): GovernanceError {
   const body = error.error;
   const code = typeof body?.code === 'string' ? body.code : null;
   const traceId = typeof body?.trace_id === 'string' ? body.trace_id : null;
@@ -73,9 +73,6 @@ export function toGovernanceError(error: HttpErrorResponse, isList = false): Gov
   }
   if (error.status === 0) {
     return { status: 0, code: 'NETWORK_ERROR', traceId };
-  }
-  if (isList && (error.status === 404 || error.status === 405)) {
-    return { status: error.status, code: 'CASE_LIST_UNAVAILABLE', traceId };
   }
   return { status: error.status, code: 'UNEXPECTED', traceId };
 }

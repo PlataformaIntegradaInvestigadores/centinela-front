@@ -36,14 +36,16 @@ describe('ReviewService', () => {
     req.flush({ items: [], next_cursor: null });
   });
 
-  it('reports a missing list route as an unavailable list', (done) => {
-    service.listCases().subscribe({
+  it('keeps the service code when the list rejects a cursor', (done) => {
+    service.listCases({ cursor: 'bad' }).subscribe({
       error: (error: GovernanceError) => {
-        expect(error.code).toBe('CASE_LIST_UNAVAILABLE');
+        expect(error).toEqual({ status: 422, code: 'INVALID_REQUEST', traceId: 't-9' });
         done();
       },
     });
-    http.expectOne(`${root}/`).flush({ detail: 'Not Found' }, { status: 404, statusText: 'NF' });
+    http
+      .expectOne((r) => r.url === `${root}/` && r.params.get('cursor') === 'bad')
+      .flush({ code: 'INVALID_REQUEST', trace_id: 't-9' }, { status: 422, statusText: 'UE' });
   });
 
   it('gets one case with its ID escaped', () => {
@@ -112,10 +114,8 @@ describe('ReviewService', () => {
       expect(error).toEqual({ status: 500, code: 'UNEXPECTED', traceId: null });
     });
 
-    it('treats 405 on the list as unavailable but not on a case', () => {
-      const e405 = new HttpErrorResponse({ status: 405 });
-      expect(toGovernanceError(e405, true).code).toBe('CASE_LIST_UNAVAILABLE');
-      expect(toGovernanceError(e405).code).toBe('UNEXPECTED');
+    it('maps a 404 without code to an unexpected error', () => {
+      expect(toGovernanceError(new HttpErrorResponse({ status: 404 })).code).toBe('UNEXPECTED');
     });
   });
 });
