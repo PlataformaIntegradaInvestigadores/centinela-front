@@ -19,8 +19,30 @@ export interface TopicMap {
   space: string;
 }
 export interface TopicDocuments {
+  term?: string | null;
   total: number;
-  items: { article_id: string; title: string; year: number }[];
+  order?: 'descending_assignment_share_then_article_id' | 'year_then_article_id';
+  items: {
+    article_id: string;
+    title: string;
+    year: number;
+    assignment_share?: number;
+    abstract_excerpt?: string;
+  }[];
+}
+export interface TopicTerm {
+  term: string;
+  article_count: number;
+  denominator: number;
+  share: number;
+  nmf_weight: number;
+}
+export interface TopicTerms {
+  release_id: string;
+  model_id: string;
+  topic_id: string;
+  denominator: number;
+  items: TopicTerm[];
 }
 @Injectable({ providedIn: 'root' })
 export class TopicMapService {
@@ -32,14 +54,31 @@ export class TopicMapService {
       params,
     });
   }
-  documents(map: TopicMap, topic: string, start: string, end: string, offset: number) {
-    return this.http.get<TopicDocuments>(`${environment.apiAnalytics}/topic-map/documents`, {
-      params: this.filters(start, end)
-        .set('release_id', map.release_id)
-        .set('topic_id', topic)
-        .set('offset', offset)
-        .set('limit', 20),
+  terms(map: TopicMap, topic: string, start: string, end: string) {
+    return this.http.get<TopicTerms>(`${environment.apiAnalytics}/topic-map/terms`, {
+      params: this.topicFilters(map, topic, start, end),
     });
+  }
+  documents(
+    map: TopicMap,
+    topic: string,
+    start: string,
+    end: string,
+    offset: number,
+    term = '',
+    all = false,
+  ) {
+    let params = this.topicFilters(map, topic, start, end)
+      .set('offset', offset)
+      .set('limit', all ? 20 : 5)
+      .set('representative', 'true');
+    if (term) params = params.set('term', term);
+    return this.http.get<TopicDocuments>(`${environment.apiAnalytics}/topic-map/documents`, {
+      params,
+    });
+  }
+  private topicFilters(map: TopicMap, topic: string, start: string, end: string) {
+    return this.filters(start, end).set('release_id', map.release_id).set('topic_id', topic);
   }
   private filters(start: string, end: string) {
     let p = new HttpParams();

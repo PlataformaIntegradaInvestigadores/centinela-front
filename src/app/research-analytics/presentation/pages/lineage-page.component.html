@@ -10,7 +10,7 @@
     ><a routerLink="/research-analytics/models">Registro de modelos</a>
   </nav>
   <section class="panel">
-    <h2>Versión de datos</h2>
+    <h2>Elegir una publicación</h2>
     <label *ngIf="versions.length"
       >Publicación consultada<select
         #version
@@ -54,7 +54,7 @@
       <ol class="layers">
         <li *ngFor="let g of groups">
           <strong>{{ g.label }}</strong
-          ><span>{{ g.n | number }} objetos publicados</span>
+          ><span>{{ g.n | number }} elementos publicados</span>
         </li>
       </ol>
       <a
@@ -86,7 +86,7 @@
       </details>
     </section>
     <section aria-labelledby="layers-heading" class="my-6">
-      <h2 id="layers-heading">Capas publicadas</h2>
+      <h2 id="layers-heading">Tablas del estudio</h2>
       <details>
         <summary>Consultar tablas y filas de cada capa</summary>
         <div class="table-scroll" role="region" tabindex="0" aria-label="Tablas de la versión">

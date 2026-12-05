@@ -1,5 +1,5 @@
 <main class="mx-auto max-w-7xl p-6" aria-labelledby="models-heading">
-  <h1 id="models-heading" class="text-3xl font-bold">Modelos NMF registrados</h1>
+  <h1 id="models-heading" class="text-3xl font-bold">Modelos de temas</h1>
   <nav class="tabline" aria-label="Herramientas del estudio">
     <a routerLink="/research-analytics/lineage">Procedencia</a
     ><a routerLink="/research-analytics/preparation">Calidad y preparación</a
@@ -56,7 +56,7 @@
     [attr.aria-busy]="detailState === 'loading'"
     class="detail"
   >
-    <h2 id="model-detail-heading">Metadatos del modelo</h2>
+    <h2 id="model-detail-heading">Detalle del modelo</h2>
     <button type="button" (click)="select(null)">Cerrar metadatos</button>
     <p *ngIf="detailState === 'loading'" role="status">Verificando modelo…</p>
     <p *ngIf="detailState === 'error'" role="alert">{{ detailError }}</p>

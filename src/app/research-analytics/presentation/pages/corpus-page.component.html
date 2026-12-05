@@ -1,6 +1,6 @@
 <main aria-labelledby="documents-title">
   <div class="ra-title">
-    <h1 id="documents-title">Documentos de la producción científica</h1>
+    <h1 id="documents-title">Explorar documentos</h1>
     <p>
       Consulta artículos de la instantánea documental y abre sus títulos, resúmenes y descriptores
       de origen.
@@ -79,7 +79,7 @@
   <div class="split" *ngIf="page as results">
     <section class="panel">
       <div class="section-head">
-        <h2 tabindex="-1" #resultsTitle>Artículos encontrados: {{ results.total | number }}</h2>
+        <h2 tabindex="-1" #resultsTitle>{{ results.total | number }} artículos encontrados</h2>
         <label
           >Por página<select name="size" [(ngModel)]="size" (ngModelChange)="applyFilters()">
             <option *ngFor="let n of [10, 20, 50]" [ngValue]="n">{{ n }}</option>

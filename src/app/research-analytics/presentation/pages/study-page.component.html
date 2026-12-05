@@ -29,15 +29,7 @@
         >Tema del estudio<select name="topic" [(ngModel)]="topic" (ngModelChange)="changeTopic()">
           <option *ngFor="let t of study.topics" [value]="t.topic_id">{{ label(t) }}</option>
         </select></label
-      ><a
-        class="secondary"
-        routerLink="/research-analytics/map"
-        [queryParams]="{
-          release: study.storage_lineage?.release_id,
-          topic: topic,
-          start: fromYear,
-          end: toYear,
-        }"
+      ><a class="secondary" routerLink="/research-analytics/map" [queryParams]="mapQuery"
         >Mapa y documentos de este tema</a
       >
     </div>
@@ -53,7 +45,6 @@
     </nav>
     <section class="panel" [hidden]="panel !== 'series'" aria-labelledby="trend-heading">
       <h2 id="trend-heading">Evolución anual</h2>
-      <p>{{ selectedTerms }}</p>
       <form class="filters" aria-label="Intervalo de años" (ngSubmit)="applyRange()" novalidate>
         <label
           >Desde el año
@@ -73,12 +64,76 @@
         Cambio observado entre el primer y último año visibles:
         <strong>{{ observedChange | number }}</strong> artículos.
       </p>
-      <div *ngIf="points.length" #plot class="trend">
+      <div *ngIf="points.length" #plot class="trend" (keydown.escape)="clearYear()">
+        <div class="year-controls">
+          <label
+            >Consultar un año
+            <select
+              #yearPicker
+              name="inspectYear"
+              [ngModel]="inspected"
+              (ngModelChange)="pinYear($event)"
+            >
+              <option [ngValue]="null">Selecciona un año</option>
+              <option *ngFor="let band of yearBands; trackBy: trackYear" [ngValue]="band.year">
+                {{ band.year }}{{ visibleForecast?.year === band.year ? ' · pronóstico' : '' }}
+              </option>
+            </select>
+          </label>
+          <button
+            *ngIf="inspected !== null"
+            type="button"
+            class="secondary"
+            (click)="clearYear(); yearPicker.focus()"
+          >
+            Liberar año
+          </button>
+        </div>
         <p class="axis-caption">Artículos del tema por año de publicación</p>
+        <div class="visually-hidden" aria-live="polite">
+          <ng-container *ngIf="inspected !== null && hoveredYear === null">
+            <span *ngIf="selectedPoint as point"
+              >{{ point.year }}. {{ point.count | number }} de
+              {{ point.denominator | number }} artículos preparados.</span
+            >
+            <span *ngIf="selectedForecast as projection"
+              >{{ projection.year }}. Pronóstico:
+              {{ projection.prediction | number: '1.0-2' }} artículos estimados.</span
+            >
+          </ng-container>
+        </div>
+        <div class="year-tooltip-track">
+          <div
+            *ngIf="activeYear !== null; else yearHint"
+            class="year-tooltip"
+            [style.--year-position]="(100 * x(activeYear)) / chartWidth + '%'"
+          >
+            <ng-container *ngIf="selectedPoint as point">
+              <strong>{{ point.year }} · Observado</strong>
+              <span
+                >{{ point.count | number }} de {{ point.denominator | number }} artículos preparados
+                ({{ point.share | percent: '1.1-1' }})</span
+              >
+            </ng-container>
+            <ng-container *ngIf="selectedForecast as projection">
+              <strong>{{ projection.year }} · Pronóstico Ridge</strong>
+              <span
+                >{{ projection.prediction | number: '1.0-2' }} artículos estimados · último valor
+                {{ projection.baseline_last_value | number }}</span
+              >
+            </ng-container>
+          </div>
+          <ng-template #yearHint
+            ><p class="hint">
+              Pasa por un año para ver su cifra. Pulsa o usa el selector para fijarla.
+            </p></ng-template
+          >
+        </div>
         <svg
           [attr.viewBox]="'0 0 ' + chartWidth + ' 240'"
-          role="group"
-          aria-label="Evolución observada y pronóstico. Cada punto muestra su año y conteo."
+          role="img"
+          aria-label="Evolución anual y pronóstico. Consulta los valores en el selector de año o en la tabla."
+          (pointerleave)="hoveredYear = null"
         >
           <g *ngFor="let value of ticksY">
             <line
@@ -111,25 +166,21 @@
           <polyline [attr.points]="observedLine" class="observed-line" />
           <polyline [attr.points]="referenceLine" class="reference-line" />
           <polyline [attr.points]="forecastLine" class="forecast-line" />
-          <g
+          <line
+            *ngIf="activeYear !== null"
+            class="year-guide"
+            [attr.x1]="x(activeYear)"
+            [attr.x2]="x(activeYear)"
+            y1="32"
+            y2="202"
+          />
+          <circle
             *ngFor="let p of points"
-            tabindex="0"
-            role="button"
-            [attr.aria-label]="p.year + ', ' + p.count + ' artículos de ' + p.denominator"
-            (focus)="inspected = p.year"
-            (mouseenter)="inspected = p.year"
-            (click)="inspected = p.year"
-            (keydown.enter)="inspected = p.year"
-            (keydown.space)="$event.preventDefault(); inspected = p.year"
-          >
-            <circle [attr.cx]="x(p.year)" [attr.cy]="y(p.count)" r="10" fill="transparent" />
-            <circle
-              [attr.cx]="x(p.year)"
-              [attr.cy]="y(p.count)"
-              [attr.r]="selectedPoint?.year === p.year ? 5 : 3"
-              fill="#1e3c8b"
-            />
-          </g>
+            [attr.cx]="x(p.year)"
+            [attr.cy]="y(p.count)"
+            [attr.r]="activeYear === p.year ? 6 : 3"
+            class="observed-dot"
+          />
           <ng-container *ngIf="visibleForecast as f">
             <circle
               [attr.cx]="x(f.year)"
@@ -146,16 +197,25 @@
           <text *ngFor="let year of ticksX" [attr.x]="x(year)" y="228" text-anchor="middle">
             {{ year }}
           </text>
+          <rect
+            *ngFor="let band of yearBands; trackBy: trackYear"
+            class="year-band"
+            [attr.x]="band.left"
+            [attr.width]="band.width"
+            [attr.data-year]="band.year"
+            y="32"
+            height="176"
+            (pointerenter)="hoveredYear = $event.pointerType === 'touch' ? null : band.year"
+            (pointerleave)="hoveredYear = null"
+            (click)="pinYear(band.year)"
+            aria-hidden="true"
+          />
         </svg>
         <div class="legend">
           <span><i></i>Observado</span
           ><span *ngIf="visibleForecast"><i class="forecast"></i>Pronóstico Ridge</span
           ><span *ngIf="visibleForecast"><i class="reference"></i>Último valor</span>
         </div>
-        <p class="point-read" *ngIf="selectedPoint as p" aria-live="polite">
-          <strong>{{ p.year }}</strong> · {{ p.count | number }} artículos de
-          {{ p.denominator | number }} preparados ({{ p.share | percent: '1.1-1' }}).
-        </p>
         <p class="hint">La escala vertical se conserva al filtrar años del mismo tema.</p>
         <p *ngIf="visibleForecast as f" class="forecast-read">
           Proyección a un año desde {{ f.observed_through }} para {{ f.year }}:
@@ -180,7 +240,7 @@
               <tr>
                 <th scope="col">Año</th>
                 <th scope="col">Documentos</th>
-                <th scope="col">Denominador preparado</th>
+                <th scope="col">Total preparado</th>
                 <th scope="col">Proporción</th>
               </tr>
             </thead>
@@ -313,7 +373,7 @@
               ><i
                 [style.width.%]="
                   (100 * f.mean_absolute_attribution) /
-                  (globalFeatures[0]?.mean_absolute_attribution || 1)
+                  (globalFeatures[0].mean_absolute_attribution || 1)
                 "
               ></i></span
             ><strong>{{ f.mean_absolute_attribution | number: '1.4-4' }}</strong>

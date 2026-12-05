@@ -4,7 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { StudyPageComponent } from './study-page.component';
 import { StudyService } from '../../domain/services/study.service';
@@ -200,6 +200,105 @@ describe('StudyPageComponent', () => {
     expect(page.visibleForecast?.year).toBe(2022);
     expect(service.load.calls.count()).toBe(1);
   });
+  it('inspects every year in nonoverlapping bands and keeps the forecast distinct', () => {
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    const bands = page.yearBands;
+    expect(bands.map((band) => band.year)).toEqual([2020, 2021, 2022]);
+    expect(bands[0].left).toBe(46);
+    expect(bands[2].left + bands[2].width).toBe(page.chartWidth - 29);
+    expect(bands[0].left + bands[0].width).toBe(bands[1].left);
+    page.pinYear(2020);
+    page.hoveredYear = 2022;
+    expect(page.selectedPoint).toBeUndefined();
+    expect(page.selectedForecast?.year).toBe(2022);
+    page.hoveredYear = null;
+    expect(page.selectedPoint?.year).toBe(2020);
+    page.clearYear();
+    expect(page.activeYear).toBeNull();
+  });
+  it('returns from trends to the same publication, term and document page', () => {
+    query = {
+      release: 'version',
+      topic: 'topic-0',
+      from: '2020',
+      to: '2021',
+      similarity: '0.7',
+      term: 'graph',
+      order: 'all',
+      terms: 'open',
+      offset: '20',
+      view: 'explanation',
+      explain: '2021',
+    };
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    expect(page.panel).toBe('explanation');
+    expect(page.explanationYear).toBe(2021);
+    expect(page.mapQuery).toEqual({
+      release: 'version',
+      topic: 'topic-0',
+      start: 2020,
+      end: 2021,
+      threshold: '0.7',
+      term: 'graph',
+      order: 'all',
+      terms: 'open',
+      offset: '20',
+    });
+    page.openPanel('series');
+    expect(navigate.calls.mostRecent().args[1]?.queryParams?.['term']).toBe('graph');
+    page.topic = 'different-topic';
+    page.changeTopic();
+    expect(page.mapQuery.term).toBeNull();
+    expect(page.mapQuery.offset).toBeNull();
+  });
+
+  it('pins the loaded publication and reduces tick labels on narrow screens without dropping years', () => {
+    const response = study();
+    response.storage_lineage = { release_id: 'published' } as NonNullable<
+      ResearchStudy['storage_lineage']
+    >;
+    response.series['topic-0'] = Array.from({ length: 10 }, (_, i) => ({
+      year: 2012 + i,
+      count: i,
+      denominator: 40,
+      share: i / 40,
+      unassigned_documents: 0,
+    }));
+    service.load.and.returnValue(of(response));
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    expect(navigate.calls.mostRecent().args[1]?.queryParams?.['release']).toBe('published');
+    page.chartWidth = 232;
+    expect(page.ticksX).toEqual([2012, 2022]);
+    expect(page.yearBands.length).toBe(11);
+    expect(page.trackYear(0, page.yearBands[0])).toBe(2012);
+    page.fromYear = 2020;
+    page.applyRange();
+    expect(page.points.map((point) => point.year)).toEqual([2020, 2021]);
+    page.fromYear = 2020.5;
+    page.applyRange();
+    expect(page.rangeError).toContain('años enteros');
+  });
+
+  it('leaves blank projections where a topic has no forecast', () => {
+    const response = study();
+    response.prediction.forecasts = [];
+    response.prediction.global_explanation.features = [];
+    response.topics = [];
+    service.load.and.returnValue(of(response));
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    expect(page.topic).toBe('');
+    expect(page.explanationYear).toBe(0);
+    expect(page.yearBands).toEqual([]);
+    expect(page.forecastLine).toBe('');
+    expect(page.globalFeatures).toEqual([]);
+  });
+
   it('retains the full-topic scale including a higher comparison value when filtering years', () => {
     const response = study();
     response.prediction.forecasts[0].baseline_last_value = 84;
@@ -261,6 +360,5 @@ describe('StudyPageComponent', () => {
     fixture.componentInstance.changeTopic();
     expect(fixture.componentInstance.points).toEqual([]);
     expect(fixture.componentInstance.forecastLine).toBe('');
-    expect(fixture.componentInstance.selectedTerms).toBe('');
   });
 });

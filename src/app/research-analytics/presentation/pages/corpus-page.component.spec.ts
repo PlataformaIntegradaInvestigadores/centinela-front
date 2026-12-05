@@ -89,7 +89,7 @@ describe('CorpusPageComponent: synthetic responses only', () => {
     expect(component.state).toBe('ready');
     expect(component.years).toEqual(['2024', '2025']);
     const element: HTMLElement = fixture.nativeElement;
-    expect(element.querySelector('h1')?.textContent).toContain('producción científica');
+    expect(element.querySelector('h1')?.textContent).toBe('Explorar documentos');
     expect(element.querySelector('form')?.getAttribute('aria-label')).toBe('Filtrar artículos');
     expect(element.querySelectorAll('img').length).toBe(0);
     expect(element.textContent).toContain('<img src=x> Synthetic');
