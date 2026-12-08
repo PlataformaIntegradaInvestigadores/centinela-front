@@ -1,5 +1,11 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpRequest, HttpErrorResponse, HttpHandler, HttpEvent } from '@angular/common/http';
+import {
+  HttpRequest,
+  HttpErrorResponse,
+  HttpHandler,
+  HttpEvent,
+  HttpHeaders,
+} from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { AuthInterceptor } from './auth.interceptor';
@@ -47,6 +53,20 @@ describe('AuthInterceptor', () => {
     const sentReq: HttpRequest<unknown> = (handler.handle as jasmine.Spy).calls.mostRecent()
       .args[0];
     expect(sentReq.headers.get('Authorization')).toBe('Bearer tok-1');
+  });
+
+  it('keeps the review token of a governed requester route', () => {
+    localStorage.setItem('accessToken', 'tok-1');
+    const handler = fakeHandler(of({} as HttpEvent<unknown>));
+    const req = new HttpRequest('GET', '/api/governance/governed/qa/reviews/r-1', {
+      headers: new HttpHeaders({ Authorization: 'Bearer review-tok' }),
+    });
+
+    interceptor.intercept(req, handler).subscribe();
+
+    const sentReq: HttpRequest<unknown> = (handler.handle as jasmine.Spy).calls.mostRecent()
+      .args[0];
+    expect(sentReq.headers.get('Authorization')).toBe('Bearer review-tok');
   });
 
   it('passes requests through unmodified when there is no token', () => {
@@ -105,12 +125,10 @@ describe('AuthInterceptor', () => {
     authServiceSpy.refreshToken.and.returnValue(of(newToken));
 
     const handler: any = {
-      handle: jasmine
-        .createSpy('handle')
-        .and.returnValues(
-          throwError(() => unauthorized({ code: 'token_not_valid' })),
-          of({} as HttpEvent<unknown>),
-        ),
+      handle: jasmine.createSpy('handle').and.returnValues(
+        throwError(() => unauthorized({ code: 'token_not_valid' })),
+        of({} as HttpEvent<unknown>),
+      ),
     };
     const req = new HttpRequest('GET', '/api/identity/users/');
 
@@ -145,12 +163,10 @@ describe('AuthInterceptor', () => {
     authServiceSpy.refreshToken.and.returnValue(of({ access: 'new-tok' } as AuthResponse));
 
     const handler: any = {
-      handle: jasmine
-        .createSpy('handle')
-        .and.returnValues(
-          throwError(() => unauthorized({ detail: 'forbidden' })),
-          of({} as HttpEvent<unknown>),
-        ),
+      handle: jasmine.createSpy('handle').and.returnValues(
+        throwError(() => unauthorized({ detail: 'forbidden' })),
+        of({} as HttpEvent<unknown>),
+      ),
     };
     const req = new HttpRequest('GET', '/api/identity/profile-information/');
 
@@ -193,6 +209,8 @@ describe('AuthInterceptor', () => {
         '/api/search/v1/scopus-integration/',
         '/api/search/v1/information/update/author-information/',
         '/api/search/v1/dashboard/populate',
+        '/api/social/v1/moderation/review-queue/',
+        '/api/social/v1/moderation/review-queue/4/decision/',
       ];
       for (const url of urls) {
         const handler = fakeHandler(of({} as HttpEvent<unknown>));
@@ -207,6 +225,8 @@ describe('AuthInterceptor', () => {
         '/api/search/v1/articles/',
         '/api/search/v1/dashboard/information/get_system_health/',
         '/api/identity/users/',
+        '/api/social/v1/posts/9/report/',
+        '/api/social/v1/comments/9/report/',
       ]) {
         const handler = fakeHandler(of({} as HttpEvent<unknown>));
         interceptor.intercept(new HttpRequest('GET', url), handler).subscribe();
@@ -250,6 +270,44 @@ describe('AuthInterceptor', () => {
           done();
         },
       });
+    });
+
+    it('sends the admin token to the governance supervision API only', () => {
+      startAdminSession();
+      const cases: [string, boolean][] = [
+        ['/api/governance/review-cases/', true],
+        ['/api/governance/review-cases/c-1/resolution', true],
+        ['/api/governance/qa-samples/s-1', true],
+        ['/api/governance/supervisors/me', true],
+        ['/api/governance/governed/qa/reviews/r-1', false],
+        ['/api/governance/health', false],
+      ];
+      for (const [url, expected] of cases) {
+        const handler = fakeHandler(of({} as HttpEvent<unknown>));
+        interceptor.intercept(new HttpRequest('GET', url), handler).subscribe();
+        expect(sentRequest(handler).headers.has('X-Admin-Token')).withContext(url).toBe(expected);
+      }
+    });
+
+    it('goes back to the admin login on a 401 from the governance API without refreshing', (done) => {
+      startAdminSession();
+      const missing = new HttpErrorResponse({
+        status: 401,
+        error: { code: 'AUTHENTICATION_REQUIRED', trace_id: 't-1' },
+      });
+      const handler = fakeHandler(throwError(() => missing));
+
+      interceptor
+        .intercept(new HttpRequest('GET', '/api/governance/review-cases/c-1'), handler)
+        .subscribe({
+          error: (err) => {
+            expect(err).toBe(missing);
+            expect(sessionStorage.getItem('adminToken')).toBeNull();
+            expect(authServiceSpy.refreshToken).not.toHaveBeenCalled();
+            expect(routerSpy.navigate).toHaveBeenCalledWith(['/admin']);
+            done();
+          },
+        });
     });
 
     it('does not touch the admin session on a 403 from a non-admin route', (done) => {

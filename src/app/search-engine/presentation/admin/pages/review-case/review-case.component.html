@@ -1,0 +1,258 @@
+<a routerLink="/admin/dashboard/reviews" class="cv-link" style="font-size: 0.875rem"
+  >Volver a la bandeja</a
+>
+
+<div *ngIf="loading" class="cv-case" style="margin-top: 1rem" aria-hidden="true">
+  <div class="cv-skeleton" style="height: 28rem"></div>
+  <div class="cv-skeleton" style="height: 20rem"></div>
+</div>
+<p *ngIf="loading" class="sr-only" role="status">Cargando expediente…</p>
+
+<app-review-error
+  *ngIf="error"
+  class="block"
+  style="margin-top: 1rem"
+  [message]="error"
+  [traceId]="traceId"
+  actionLabel="Reintentar"
+  (action)="load()"
+></app-review-error>
+
+<div *ngIf="reviewCase as rc" class="cv-case" [class.is-editing]="editing" style="margin-top: 1rem">
+  <article class="cv-sheet" [attr.aria-labelledby]="'case-title'">
+    <div class="cv-sheet-body">
+      <header>
+        <div class="cv-case-head">
+          <div class="min-w-0">
+            <h1 id="case-title" class="cv-title">{{ typeLabels[caseType] }}</h1>
+            <p class="cv-id" style="margin-top: 0.375rem">
+              Expediente <span translate="no">{{ rc.case_id }}</span>
+            </p>
+          </div>
+          <app-review-deadline
+            variant="stamp"
+            [status]="rc.status"
+            [expiresAt]="rc.expires_at"
+            [now]="now"
+          ></app-review-deadline>
+        </div>
+        <dl class="cv-meta">
+          <div>
+            <dt>Plazo</dt>
+            <dd class="cv-num">{{ rc.expires_at | reviewDate }}</dd>
+          </div>
+          <div>
+            <dt>Recibido</dt>
+            <dd class="cv-num">{{ rc.created_at | reviewDate }}</dd>
+          </div>
+          <div>
+            <dt>Política</dt>
+            <dd translate="no">{{ rc.policy.policy_id }} · {{ rc.policy.version }}</dd>
+          </div>
+        </dl>
+        <section class="cv-reasons-block" aria-labelledby="reasons-title">
+          <h2 id="reasons-title" style="font-size: 0.9375rem; font-weight: 600">
+            Por qué se retuvo
+          </h2>
+          <app-review-reasons
+            class="block"
+            style="margin-top: 0.25rem"
+            [codes]="rc.reason_codes"
+            [showCodes]="true"
+          ></app-review-reasons>
+        </section>
+      </header>
+
+      <div style="margin-top: 2rem">
+        <!-- Q&A: the pairs, with the corpus text of their sources in the margin (rubric §9) -->
+        <div *ngIf="caseType === 'qa'" class="cv-qa-grid">
+          <div>
+            <app-review-panel heading="Respuesta retenida">
+              <ol>
+                <li *ngFor="let pair of rc.qa_pairs; let i = index" class="cv-pair">
+                  <p class="cv-pair-q">
+                    <span class="cv-pair-index">{{ i + 1 }}.</span>{{ pair.question }}
+                  </p>
+                  <p class="cv-pair-a cv-prose whitespace-pre-line">{{ pair.answer }}</p>
+                </li>
+              </ol>
+            </app-review-panel>
+          </div>
+          <div>
+            <app-review-sources [articleIds]="rc.source_article_ids ?? []"></app-review-sources>
+          </div>
+        </div>
+
+        <!-- Recommender: the retained list against the policy's proposal -->
+        <ng-container *ngIf="caseType === 'recommendation' && rc.recommendation as reco">
+          <app-review-panel
+            heading="Lista retenida"
+            description="Sin nombres. Las filas tachadas son las que la política propone retirar."
+          >
+            <div class="overflow-x-auto">
+              <table class="cv-table">
+                <caption class="sr-only">
+                  Perfiles recomendados y propuesta de la política
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col" class="is-right">Rango</th>
+                    <th scope="col">Propuesta</th>
+                    <th scope="col">Institución</th>
+                    <th scope="col">Baja visibilidad</th>
+                    <th scope="col">Selección</th>
+                    <th scope="col" class="is-right">Puntaje</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    *ngFor="let profile of reco.recommendations"
+                    [class.is-struck]="
+                      rc.review_plan?.outcome === 'modify' && !inPlan(profile.rank)
+                    "
+                  >
+                    <td class="is-right cv-num">{{ profile.rank }}</td>
+                    <td>
+                      <ng-container *ngIf="rc.review_plan?.outcome === 'modify'; else whole">
+                        {{ inPlan(profile.rank) ? 'Conservar' : 'Retirar' }}
+                      </ng-container>
+                      <ng-template #whole>{{
+                        outcomeLabels[rc.review_plan?.outcome ?? 'pending']
+                      }}</ng-template>
+                    </td>
+                    <td class="cv-strike">{{ profile.institution }}</td>
+                    <td class="cv-strike">{{ profile.low_visibility ? 'Sí' : 'No' }}</td>
+                    <td class="cv-strike">{{ selectionLabel(profile.selection_reason) }}</td>
+                    <td class="is-right cv-num cv-strike">
+                      {{ profile.final_score | reviewNumber }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </app-review-panel>
+          <app-review-panel
+            heading="Métricas y parámetros aplicados"
+            description="Describen la lista original, antes de cualquier modificación."
+          >
+            <dl class="cv-kv">
+              <ng-container
+                *ngFor="
+                  let item of entries(reco.fairness_metrics).concat(
+                    entries(reco.parameters?.rerank)
+                  )
+                "
+              >
+                <dt>{{ item.key }}</dt>
+                <dd>{{ item.value | reviewNumber }}</dd>
+              </ng-container>
+            </dl>
+          </app-review-panel>
+        </ng-container>
+
+        <!-- RAG: the answer with each [n] tied to the text of its block -->
+        <ng-container *ngIf="caseType === 'rag' && rc.rag as rag">
+          <app-review-panel heading="Respuesta retenida" [description]="'Consulta: ' + rag.query">
+            <div class="cv-prose flex flex-col gap-3">
+              <p *ngFor="let paragraph of paragraphs(rag)">
+                <ng-container *ngFor="let segment of paragraph">
+                  <ng-container *ngIf="isText(segment); else cite">{{ segment.text }}</ng-container>
+                  <ng-template #cite>
+                    <a
+                      *ngIf="asCitation(segment).known; else unknown"
+                      class="cv-cite"
+                      [href]="'#block-' + asCitation(segment).position"
+                      >[{{ asCitation(segment).position }}]</a
+                    >
+                    <ng-template #unknown>
+                      <mark class="cv-cite-missing"
+                        >[{{ asCitation(segment).position }}] sin bloque</mark
+                      >
+                    </ng-template>
+                  </ng-template>
+                </ng-container>
+              </p>
+            </div>
+          </app-review-panel>
+          <app-review-panel
+            heading="Fuentes recuperadas"
+            description="Texto de cada bloque, en el orden en que lo recibió el generador."
+          >
+            <ol>
+              <li
+                *ngFor="let block of rag.blocks; let i = index"
+                class="cv-source cv-block"
+                [id]="'block-' + (i + 1)"
+              >
+                <p class="cv-source-title">
+                  <span class="cv-num">[{{ i + 1 }}]</span> {{ block.title || block.cite_id }}
+                  <span *ngIf="!rag.cited_positions.includes(i + 1)" class="cv-id"
+                    >· no citado</span
+                  >
+                </p>
+                <p
+                  *ngIf="block.authors_mention || block.authors_raw || block.year || block.doi_raw"
+                  class="cv-id"
+                >
+                  {{ block.authors_mention ?? block.authors_raw
+                  }}<span *ngIf="block.year"> · {{ block.year }}</span
+                  ><span *ngIf="block.doi_raw" translate="no"> · {{ block.doi_raw }}</span>
+                </p>
+                <p class="cv-source-text whitespace-pre-line">{{ block.text }}</p>
+              </li>
+            </ol>
+          </app-review-panel>
+        </ng-container>
+      </div>
+
+      <div class="cv-explain">
+        <app-review-explanation [assessmentId]="rc.assessment_id"></app-review-explanation>
+      </div>
+    </div>
+  </article>
+
+  <aside class="cv-case-aside">
+    <ng-container *ngIf="rc.resolution">
+      <app-review-resolution-view [resolution]="rc.resolution"></app-review-resolution-view>
+      <div class="flex flex-wrap items-center gap-4">
+        <button
+          type="button"
+          class="cv-btn cv-btn-primary"
+          (click)="nextPending()"
+          [disabled]="nextState === 'loading'"
+        >
+          {{ nextState === 'loading' ? 'Buscando…' : 'Siguiente pendiente' }}
+        </button>
+        <a routerLink="/admin/dashboard/reviews" class="cv-link">Volver a la bandeja</a>
+      </div>
+      <p *ngIf="nextState === 'none'" class="cv-notice cv-notice-neutral" role="status">
+        No quedan expedientes pendientes.
+      </p>
+      <p *ngIf="nextState === 'error'" class="cv-notice cv-notice-red" role="status">
+        No se pudo consultar la bandeja. Vuelve a ella para continuar.
+      </p>
+    </ng-container>
+
+    <section
+      *ngIf="!rc.resolution && !open"
+      class="cv-resolution"
+      style="border-color: var(--cv-red)"
+      role="status"
+      aria-labelledby="due-title"
+    >
+      <h2 id="due-title" class="cv-section-title">Plazo de revisión cumplido</h2>
+      <p class="cv-section-note" style="font-size: 0.9375rem">
+        La salida queda denegada y no llega al usuario.
+      </p>
+    </section>
+
+    <app-review-resolution-form
+      *ngIf="open"
+      [reviewCase]="rc"
+      [caseType]="caseType"
+      (resolved)="onResolved($event)"
+      (stale)="onStale()"
+      (editing)="editing = $event"
+    ></app-review-resolution-form>
+  </aside>
+</div>

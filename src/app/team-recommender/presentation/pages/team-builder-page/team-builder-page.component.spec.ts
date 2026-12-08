@@ -1,4 +1,10 @@
-import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import {
+  ComponentFixture,
+  TestBed,
+  discardPeriodicTasks,
+  fakeAsync,
+  tick,
+} from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { Title } from '@angular/platform-browser';
@@ -9,6 +15,7 @@ import { Subject, of, throwError } from 'rxjs';
 import {
   MAX_TEAM_SIZE,
   RECOMMEND_DEBOUNCE_MS,
+  REVIEW_POLL_MS,
   SEARCH_DEBOUNCE_MS,
   SEARCH_PLACEHOLDER,
   TeamBuilderPageComponent,
@@ -74,6 +81,7 @@ describe('TeamBuilderPageComponent', () => {
     service = jasmine.createSpyObj('TeamRecommenderService', [
       'searchAuthors',
       'recommend',
+      'pollReview',
       'toRecommenderError',
     ]);
     title = jasmine.createSpyObj('Title', ['setTitle']);
@@ -326,6 +334,88 @@ describe('TeamBuilderPageComponent', () => {
       expect(el().querySelector('.refreshing')?.textContent).toContain('Updating');
       expect(el().querySelector('.results-list.opacity-60')).not.toBeNull();
       pending.complete();
+    });
+
+    describe('held for human review', () => {
+      const ticket = { review_id: 'case-1', review_token: 'synthetic-ticket' };
+
+      beforeEach(() => service.recommend.and.returnValue(of(ticket)));
+
+      it('says the list is in review, polls and shows it once released', fakeAsync(() => {
+        service.pollReview.and.returnValues(of(null), of(response()));
+        component.recommend();
+        fixture.detectChanges();
+        expect(component.underReview).toBeTrue();
+        expect(component.loading).toBeTrue();
+        expect(el().querySelector('.review-note')?.textContent).toContain('supervisor');
+        expect(el().querySelector('.recommend-button')?.textContent).toContain('In review');
+        expect(el().querySelector('.loading-state')?.textContent).toContain('supervisor');
+
+        tick(REVIEW_POLL_MS);
+        expect(service.pollReview).toHaveBeenCalledOnceWith(ticket);
+        expect(component.response).toBeNull();
+
+        tick(REVIEW_POLL_MS);
+        fixture.detectChanges();
+        expect(service.pollReview).toHaveBeenCalledTimes(2);
+        expect(component.underReview).toBeFalse();
+        expect(component.loading).toBeFalse();
+        expect(component.hasResults).toBeTrue();
+        expect(el().querySelector('.review-note')).toBeNull();
+      }));
+
+      it('shows a withheld error when the review is rejected', fakeAsync(() => {
+        const denied: RecommenderError = { kind: 'denied', message: 'withheld', unknownIds: [] };
+        service.pollReview.and.returnValue(
+          throwError(() => new HttpErrorResponse({ status: 403 })),
+        );
+        service.toRecommenderError.and.returnValue(denied);
+        component.recommend();
+        tick(REVIEW_POLL_MS);
+        fixture.detectChanges();
+        expect(component.error).toBe(denied);
+        expect(component.underReview).toBeFalse();
+        expect(el().querySelector('.error-panel')?.textContent).toContain(
+          'Recommendation withheld',
+        );
+      }));
+
+      it('stops waiting when the team changes', fakeAsync(() => {
+        service.pollReview.and.returnValue(of(null));
+        component.recommend();
+        expect(component.underReview).toBeTrue();
+        service.recommend.and.returnValue(of(response()));
+        component.addMember(author('3'));
+        tick(RECOMMEND_DEBOUNCE_MS);
+        expect(component.underReview).toBeFalse();
+        expect(component.hasResults).toBeTrue();
+        tick(REVIEW_POLL_MS * 2);
+        expect(service.pollReview).not.toHaveBeenCalled();
+        discardPeriodicTasks();
+      }));
+    });
+
+    it('notes when a supervisor removed candidates before release', () => {
+      service.recommend.and.returnValue(
+        of(
+          response({
+            governance: {
+              modified: true,
+              jaccard_divergence: 0.5,
+              metrics_describe_original: true,
+            },
+          }),
+        ),
+      );
+      component.recommend();
+      fixture.detectChanges();
+      expect(el().querySelector('.governance-note')?.textContent).toContain('original list');
+    });
+
+    it('does not show the modification note for an unmodified list', () => {
+      component.recommend();
+      fixture.detectChanges();
+      expect(el().querySelector('.governance-note')).toBeNull();
     });
 
     it('does nothing without team members', () => {

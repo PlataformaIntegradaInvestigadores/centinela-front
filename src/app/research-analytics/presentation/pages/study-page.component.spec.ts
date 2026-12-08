@@ -362,4 +362,20 @@ describe('StudyPageComponent', () => {
     expect(fixture.componentInstance.points).toEqual([]);
     expect(fixture.componentInstance.forecastLine).toBe('');
   });
+  it('falls back to safe defaults before any study is loaded', () => {
+    const page = fixture.componentInstance;
+    expect(page.data).toBeNull();
+    expect(page.explanationOptions).toEqual([]);
+    expect(page.explained).toBeUndefined();
+    expect(page.globalFeatures).toEqual([]);
+    expect(page.contributionMax).toBe(Number.EPSILON);
+    expect(page.ceiling).toBe(4);
+    expect(page.ticksY).toEqual([0, 1, 2, 3, 4]);
+    expect(page.x(2020)).toBe(46);
+  });
+  it('labels known model features and keeps unknown ones as they are', () => {
+    const page = fixture.componentInstance;
+    expect(page.featureLabel('log1p_lag_2')).toBe('Conteo de hace 2 años');
+    expect(page.featureLabel('custom_feature')).toBe('custom_feature');
+  });
 });

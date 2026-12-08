@@ -13,6 +13,11 @@ import { Router } from '@angular/router';
 import { FeedPost } from '../../types/post.types';
 import { AuthService } from 'src/app/auth/domain/services/auth.service';
 import { FeedService } from '../../../domain/services/feed.service';
+import {
+  ModerationService,
+  REPORT_ERROR_MESSAGES,
+} from 'src/app/moderation/domain/services/moderation.service';
+import { BLOCKED_PLACEHOLDER } from '../moderation-warning/moderation-warning.component';
 
 @Component({
   selector: 'app-feed-post',
@@ -45,6 +50,11 @@ export class FeedPostComponent implements OnInit, OnDestroy, AfterViewInit {
   selectedMediaFile: any | null = null;
   selectedMediaIndex = 0;
   showFullMediaContent = false;
+  contentRevealed = false;
+  showReportDialog = false;
+  isReporting = false;
+  reportError: string | null = null;
+  reportFeedback: string | null = null;
 
   private observer: IntersectionObserver | null = null;
   private hasRecordedView = false;
@@ -54,7 +64,62 @@ export class FeedPostComponent implements OnInit, OnDestroy, AfterViewInit {
     private router: Router,
     private feedService: FeedService,
     private el: ElementRef,
+    private moderationService: ModerationService,
   ) {}
+
+  /** El post está oculto/bloqueado por moderación y el usuario no lo reveló. */
+  get isContentConcealed(): boolean {
+    const moderation = this.post.moderation;
+    return !!(moderation?.show_warning || moderation?.is_blocked) && !this.contentRevealed;
+  }
+
+  get isBlocked(): boolean {
+    return !!this.post.moderation?.is_blocked;
+  }
+
+  /** Solo se revela lo que el backend no redactó. El texto bloqueado llega como aviso. */
+  get canRevealContent(): boolean {
+    return !this.isBlocked || this.post.content !== BLOCKED_PLACEHOLDER;
+  }
+
+  get canReportPost(): boolean {
+    return !!this.post.moderation?.can_report && !this.isBlocked;
+  }
+
+  revealContent(): void {
+    if (this.canRevealContent) {
+      this.contentRevealed = true;
+    }
+  }
+
+  openReportDialog(): void {
+    this.reportError = null;
+    this.reportFeedback = null;
+    this.showReportDialog = true;
+  }
+
+  submitReport(reason: string): void {
+    this.isReporting = true;
+    this.reportError = null;
+    this.moderationService.report('post', this.post.id, reason).subscribe({
+      next: (result) => {
+        this.isReporting = false;
+        this.showReportDialog = false;
+        this.post.moderation = result.moderation;
+        this.reportFeedback = result.created
+          ? 'Thanks. Your report was sent to moderation.'
+          : 'You already reported this post.';
+      },
+      error: (error) => {
+        this.isReporting = false;
+        this.reportError = this.moderationService.errorMessage(
+          error,
+          'The report could not be sent.',
+          REPORT_ERROR_MESSAGES,
+        );
+      },
+    });
+  }
 
   ngOnInit(): void {
     // Solo obtener el currentUserId si no se ha pasado como input
@@ -146,12 +211,12 @@ export class FeedPostComponent implements OnInit, OnDestroy, AfterViewInit {
     const diffHours = Math.floor(diffMs / 3600000);
     const diffDays = Math.floor(diffMs / 86400000);
 
-    if (diffMins < 1) return 'Ahora';
+    if (diffMins < 1) return 'Now';
     if (diffMins < 60) return `${diffMins}m`;
     if (diffHours < 24) return `${diffHours}h`;
     if (diffDays < 7) return `${diffDays}d`;
 
-    return postDate.toLocaleDateString('es-ES', {
+    return postDate.toLocaleDateString('en-US', {
       day: '2-digit',
       month: 'short',
       year: postDate.getFullYear() !== now.getFullYear() ? 'numeric' : undefined,
@@ -469,7 +534,7 @@ export class FeedPostComponent implements OnInit, OnDestroy, AfterViewInit {
     const diffMs = expiryDate.getTime() - now.getTime();
 
     if (diffMs <= 0) {
-      return 'expirada';
+      return 'expired';
     }
 
     const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
@@ -477,11 +542,11 @@ export class FeedPostComponent implements OnInit, OnDestroy, AfterViewInit {
     const diffMins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
 
     if (diffDays > 0) {
-      return `en ${diffDays}d ${diffHours}h`;
+      return `in ${diffDays}d ${diffHours}h`;
     } else if (diffHours > 0) {
-      return `en ${diffHours}h ${diffMins}m`;
+      return `in ${diffHours}h ${diffMins}m`;
     } else {
-      return `en ${diffMins}m`;
+      return `in ${diffMins}m`;
     }
   }
 }

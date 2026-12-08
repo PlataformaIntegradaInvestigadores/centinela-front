@@ -13,9 +13,15 @@ import { AuthResponse } from 'src/app/auth/domain/entities/interfaces';
 import { Router } from '@angular/router';
 import { AdminSessionService } from 'src/app/search-engine/domain/services/admin-session.service';
 
-// Rutas de search-service que exigen credenciales de administrador (IsCentinelaAdmin).
+// Rutas que exigen la sesión de admin (token firmado por search-service).
+// La cola de moderación vive en social-service, pero la autoriza el mismo
+// X-Admin-Token. Los reportes de usuarios (/posts|comments/.../report/) no entran.
 const ADMIN_ROUTES =
-  /\/api\/search\/v1\/(admin\/|generate-corpus\/|generate-model\/|scopus-integration\/|information\/update\/|dashboard\/populate)/;
+  /\/api\/search\/v1\/(admin\/|generate-corpus\/|generate-model\/|scopus-integration\/|information\/update\/|dashboard\/populate)|\/api\/social\/v1\/moderation\//;
+// governance-service supervision API (ADR 0005). Requester routes (`governed/`) use their own
+// review token and the health check is public.
+const GOVERNANCE_ADMIN_ROUTES = /\/api\/governance\/(?!governed\/|health)/;
+const GOVERNED_REQUESTER_ROUTES = /\/api\/governance\/governed\//;
 
 @Injectable()
 export class AuthInterceptor implements HttpInterceptor {
@@ -31,13 +37,18 @@ export class AuthInterceptor implements HttpInterceptor {
   ) {}
 
   intercept(request: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
-    // Agregar token de autorización si existe
+    // Agregar token de autorización si existe. Las rutas del solicitante de la gobernanza
+    // llevan su propia credencial (review_token del Q&A retenido) y no se reemplaza.
     const token = localStorage.getItem('accessToken');
-    if (token) {
+    if (
+      token &&
+      !(GOVERNED_REQUESTER_ROUTES.test(request.url) && request.headers.has('Authorization'))
+    ) {
       request = this.addTokenHeader(request, token);
     }
 
-    const isAdminRoute = ADMIN_ROUTES.test(request.url);
+    const isGovernanceAdminRoute = GOVERNANCE_ADMIN_ROUTES.test(request.url);
+    const isAdminRoute = isGovernanceAdminRoute || ADMIN_ROUTES.test(request.url);
     if (isAdminRoute) {
       const adminToken = this.adminSession.token();
       if (adminToken) {
@@ -47,7 +58,10 @@ export class AuthInterceptor implements HttpInterceptor {
 
     return next.handle(request).pipe(
       catchError((error: HttpErrorResponse) => {
-        if (isAdminRoute && error.status === 403) {
+        if (
+          isAdminRoute &&
+          (error.status === 403 || (isGovernanceAdminRoute && error.status === 401))
+        ) {
           // Token de admin vencido o inexistente: volver al login del panel.
           this.adminSession.clear();
           this.router.navigate(['/admin']);

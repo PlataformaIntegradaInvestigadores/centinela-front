@@ -1,12 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
-import { LLMSearchService } from './llm_search.service';
+import { isQaReviewTicket, LLMSearchService } from './llm_search.service';
 import { environment } from 'src/environments/environment';
 
 describe('LLMSearchService', () => {
   let service: LLMSearchService;
   let httpMock: HttpTestingController;
   const apiUrl = environment.apiSearch;
+  const governanceUrl = environment.apiGovernance;
+  const ticket = { review_id: 'r-1', review_token: 'tok' };
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -57,6 +59,52 @@ describe('LLMSearchService', () => {
     expect(req.request.body.use_compression).toBeTrue();
     expect(req.request.body.use_iterative).toBeFalse();
     req.flush({ query: 'ai', status: 'success', qa_pairs: [] });
+  });
+
+  it('generateQa returns the review ticket from a governed 202', () => {
+    let result: unknown;
+    service.generateQa('ai', []).subscribe((r) => (result = r));
+    httpMock
+      .expectOne(`${apiUrl}/v1/llm-search/generate-qa/`)
+      .flush(ticket, { status: 202, statusText: 'Accepted' });
+    expect(result).toEqual(ticket);
+    expect(isQaReviewTicket(result as any)).toBeTrue();
+  });
+
+  it('generateQa fails on a 202 without a review ticket', () => {
+    let error: unknown;
+    service.generateQa('ai', []).subscribe({ error: (e) => (error = e) });
+    httpMock
+      .expectOne(`${apiUrl}/v1/llm-search/generate-qa/`)
+      .flush({ status: 'success' }, { status: 202, statusText: 'Accepted' });
+    expect(error).toBeTruthy();
+  });
+
+  it('generateQa propagates a governed 403 as an error', () => {
+    let status = 0;
+    service.generateQa('ai', []).subscribe({ error: (e) => (status = e.status) });
+    httpMock
+      .expectOne(`${apiUrl}/v1/llm-search/generate-qa/`)
+      .flush({ code: 'QA_DENIED', trace_id: 't' }, { status: 403, statusText: 'Forbidden' });
+    expect(status).toBe(403);
+  });
+
+  it('pollQaReview sends the review token and emits null while pending', () => {
+    let result: unknown = 'unset';
+    service.pollQaReview(ticket).subscribe((r) => (result = r));
+    const req = httpMock.expectOne(`${governanceUrl}/governed/qa/reviews/r-1`);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.headers.get('Authorization')).toBe('Bearer tok');
+    req.flush({ review_id: 'r-1' }, { status: 202, statusText: 'Accepted' });
+    expect(result).toBeNull();
+  });
+
+  it('pollQaReview emits the released pairs', () => {
+    const released = { status: 'success', qa_pairs: [{ question: 'Q', answer: 'A' }] };
+    let result: unknown;
+    service.pollQaReview(ticket).subscribe((r) => (result = r));
+    httpMock.expectOne(`${governanceUrl}/governed/qa/reviews/r-1`).flush(released);
+    expect(result).toEqual(released);
   });
 
   it('documentsFromArticles takes top N hits', () => {

@@ -15,6 +15,7 @@ import {
   faCog,
   faSignOutAlt,
   faUsers,
+  faBookOpen,
   faBuilding,
   faBars,
   faTimes,
@@ -50,6 +51,7 @@ export class HeaderComponent implements OnInit {
   faCog = faCog;
   faSignOutAlt = faSignOutAlt;
   faUsers = faUsers;
+  faBookOpen = faBookOpen;
   faBuilding = faBuilding;
   faBars = faBars;
   faTimes = faTimes;
@@ -210,7 +212,8 @@ export class HeaderComponent implements OnInit {
    */
   getUserType(): string {
     const userType = this.authService.getUserType();
-    return userType === 'company' ? 'Company' : 'Researcher';
+    if (userType === 'company') return 'Company';
+    return 'Researcher';
   }
 
   toggleUserMenu() {

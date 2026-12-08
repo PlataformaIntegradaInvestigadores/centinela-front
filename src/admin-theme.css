@@ -1,0 +1,1247 @@
+/*
+ * Admin panel theme: "expediente institucional".
+ * Scoped to .cv-admin so the rest of Centinela keeps its look. Plain CSS on purpose:
+ * Bootstrap's !important spacing utilities override Tailwind's 3-5 steps.
+ * Fonts: Source Serif 4 and IBM Plex Sans, SIL Open Font License 1.1, self-hosted.
+ */
+
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('assets/fonts/admin/source-serif-4-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('assets/fonts/admin/source-serif-4-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+2020,
+    U+20A0-20AB, U+20AD-20C4, U+2113, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: italic;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('assets/fonts/admin/source-serif-4-italic-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('assets/fonts/admin/ibm-plex-sans-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('assets/fonts/admin/ibm-plex-sans-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+2020,
+    U+20A0-20AB, U+20AD-20C4, U+2113, U+A720-A7FF;
+}
+
+.cv-admin {
+  /* Desk, sheet and ink */
+  --cv-desk: #e9e7e1;
+  --cv-desk-deep: #dedbd3;
+  --cv-sheet: #fcfbf8;
+  --cv-sheet-tint: #f4f2ec;
+  --cv-rule: #d6d2c8;
+  --cv-rule-soft: #e7e4dc;
+  --cv-ink: #18202e;
+  --cv-ink-2: #3f4655;
+  --cv-ink-3: #5d6371;
+  /* Centinela navy: action and selection only */
+  --cv-navy: #1e3c8b;
+  --cv-navy-deep: #152b66;
+  --cv-navy-wash: #e6eaf5;
+  /* States */
+  --cv-amber: #8a5300;
+  --cv-amber-wash: #f6ead2;
+  --cv-red: #9a2a22;
+  --cv-red-wash: #f7e2de;
+  --cv-green: #2c6a3e;
+  --cv-green-wash: #e2eee3;
+
+  --cv-serif: 'Source Serif 4', 'Georgia', serif;
+  --cv-sans: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+  --cv-radius: 6px;
+  --cv-ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+  font-family: var(--cv-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--cv-ink);
+  background: var(--cv-desk);
+  font-feature-settings: 'kern';
+  -webkit-font-smoothing: antialiased;
+}
+.cv-admin *,
+.cv-admin *::before,
+.cv-admin *::after {
+  font-family: inherit;
+}
+.cv-admin h1,
+.cv-admin h2,
+.cv-admin h3,
+.cv-admin h4 {
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+}
+.cv-admin ::selection {
+  background: var(--cv-navy-wash);
+  color: var(--cv-ink);
+}
+.cv-admin :focus-visible {
+  outline: 2px solid var(--cv-navy);
+  outline-offset: 2px;
+}
+.cv-admin h1,
+.cv-admin h2,
+.cv-admin h3 {
+  color: var(--cv-ink);
+  margin: 0;
+  text-wrap: balance;
+}
+.cv-admin p,
+.cv-admin dl,
+.cv-admin dd,
+.cv-admin ol,
+.cv-admin ul {
+  margin: 0;
+}
+.cv-admin ol,
+.cv-admin ul {
+  padding: 0;
+  list-style: none;
+}
+.cv-admin a {
+  color: inherit;
+  text-decoration: none;
+}
+.cv-admin button {
+  font: inherit;
+}
+.cv-admin dt {
+  font-weight: 400;
+}
+
+/* ---------- Shell ---------- */
+.cv-admin .cv-shell {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  min-height: 100vh;
+}
+.cv-admin .cv-rail {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 1.75rem 1rem 1.25rem 1.5rem;
+  border-right: 1px solid var(--cv-rule);
+}
+.cv-admin .cv-wordmark {
+  font-family: var(--cv-serif);
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--cv-ink);
+}
+.cv-admin .cv-wordmark-sub {
+  margin-top: 0.125rem;
+  font-size: 0.8125rem;
+  color: var(--cv-ink-3);
+}
+.cv-admin .cv-nav {
+  margin-top: 2.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+.cv-admin .cv-nav-group {
+  margin: 1.5rem 0 0.375rem 0.625rem;
+  font-size: 0.8125rem;
+  color: var(--cv-ink-3);
+}
+.cv-admin .cv-nav-link {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4375rem 0.625rem;
+  border-radius: var(--cv-radius);
+  color: var(--cv-ink-2);
+  transition:
+    background-color 160ms var(--cv-ease),
+    color 160ms var(--cv-ease);
+}
+.cv-admin .cv-nav-link:hover {
+  background: var(--cv-desk-deep);
+  color: var(--cv-ink);
+}
+.cv-admin .cv-nav-link.is-active {
+  background: var(--cv-sheet);
+  color: var(--cv-ink);
+  font-weight: 500;
+  box-shadow: inset 0 0 0 1px var(--cv-rule);
+}
+.cv-admin .cv-nav-count {
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--cv-navy);
+  font-weight: 600;
+}
+.cv-admin .cv-rail-foot {
+  margin-top: auto;
+  padding-top: 1rem;
+  border-top: 1px solid var(--cv-rule);
+  font-size: 0.8125rem;
+  color: var(--cv-ink-3);
+}
+.cv-admin .cv-rail-foot button {
+  margin-top: 0.375rem;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--cv-ink-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--cv-rule);
+  cursor: pointer;
+}
+.cv-admin .cv-rail-foot button:hover {
+  color: var(--cv-ink);
+  text-decoration-color: currentColor;
+}
+.cv-admin .cv-main {
+  min-width: 0;
+  padding: 1.25rem 2.5rem 4rem;
+}
+.cv-admin .cv-topbar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 2.5rem;
+  font-size: 0.875rem;
+  color: var(--cv-ink-3);
+}
+.cv-admin .cv-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+.cv-admin .cv-crumbs a:hover {
+  color: var(--cv-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cv-admin .cv-crumbs [aria-current='page'] {
+  color: var(--cv-ink);
+}
+.cv-admin .cv-menu-button {
+  display: none;
+  padding: 0.375rem 0.625rem;
+  border: 1px solid var(--cv-rule);
+  border-radius: var(--cv-radius);
+  background: var(--cv-sheet);
+  color: var(--cv-ink);
+  cursor: pointer;
+}
+.cv-admin .cv-content {
+  margin-top: 1.5rem;
+}
+
+@media (max-width: 1023px) {
+  .cv-admin .cv-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cv-admin .cv-rail {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 40;
+    width: 16rem;
+    background: var(--cv-desk);
+    transform: translateX(-100%);
+    transition: transform 240ms var(--cv-ease);
+  }
+  .cv-admin .cv-rail.is-open {
+    transform: none;
+    box-shadow: 0 12px 40px rgba(24, 32, 46, 0.18);
+  }
+  .cv-admin .cv-menu-button {
+    display: inline-block;
+  }
+  .cv-admin .cv-main {
+    padding: 0.75rem 1rem 3rem;
+  }
+  .cv-admin .cv-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background: rgba(24, 32, 46, 0.3);
+    border: 0;
+  }
+}
+
+/* ---------- Type roles ---------- */
+.cv-admin .cv-title {
+  font-family: var(--cv-serif);
+  font-size: 2rem;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.cv-admin .cv-lede {
+  margin-top: 0.5rem;
+  max-width: 62ch;
+  color: var(--cv-ink-2);
+}
+.cv-admin .cv-lede strong {
+  color: var(--cv-ink);
+  font-weight: 600;
+}
+.cv-admin .cv-label {
+  font-size: 0.8125rem;
+  color: var(--cv-ink-3);
+}
+.cv-admin .cv-num {
+  font-variant-numeric: tabular-nums;
+}
+.cv-admin .cv-id {
+  font-size: 0.8125rem;
+  color: var(--cv-ink-3);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.cv-admin .cv-prose {
+  font-family: var(--cv-serif);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  max-width: 68ch;
+}
+.cv-admin .cv-section-title {
+  font-family: var(--cv-serif);
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.cv-admin .cv-section-note {
+  margin-top: 0.25rem;
+  max-width: 68ch;
+  font-size: 0.875rem;
+  color: var(--cv-ink-3);
+}
+
+/* ---------- Controls ---------- */
+.cv-admin .cv-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0 1.125rem;
+  border-radius: var(--cv-radius);
+  border: 1px solid transparent;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 160ms var(--cv-ease),
+    border-color 160ms var(--cv-ease),
+    color 160ms var(--cv-ease);
+}
+.cv-admin .cv-btn-primary {
+  background: var(--cv-navy);
+  color: #fff;
+}
+.cv-admin .cv-btn-primary:hover {
+  background: var(--cv-navy-deep);
+}
+.cv-admin .cv-btn-danger {
+  background: var(--cv-red);
+  color: #fff;
+}
+.cv-admin .cv-btn-danger:hover {
+  background: #7d2019;
+}
+.cv-admin .cv-btn-quiet {
+  background: var(--cv-sheet);
+  border-color: var(--cv-rule);
+  color: var(--cv-ink);
+}
+.cv-admin .cv-btn-quiet:hover {
+  border-color: var(--cv-ink-3);
+}
+.cv-admin .cv-btn:disabled {
+  cursor: not-allowed;
+  background: var(--cv-desk-deep);
+  border-color: transparent;
+  color: var(--cv-ink-3);
+}
+.cv-admin .cv-btn-block {
+  width: 100%;
+}
+.cv-admin .cv-link {
+  color: var(--cv-navy);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: rgba(30, 60, 139, 0.35);
+}
+.cv-admin .cv-link:hover {
+  text-decoration-color: currentColor;
+}
+.cv-admin .cv-field {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--cv-rule);
+  border-radius: var(--cv-radius);
+  background: #fff;
+  color: var(--cv-ink);
+  font: inherit;
+  transition:
+    border-color 160ms var(--cv-ease),
+    box-shadow 160ms var(--cv-ease);
+}
+.cv-admin .cv-field::placeholder {
+  color: #7c818c;
+}
+.cv-admin .cv-field:focus {
+  outline: none;
+  border-color: var(--cv-navy);
+  box-shadow: 0 0 0 3px var(--cv-navy-wash);
+}
+textarea.cv-field {
+  resize: vertical;
+  line-height: 1.5;
+}
+.cv-admin .cv-field-serif {
+  font-family: var(--cv-serif);
+  font-size: 1rem;
+}
+
+/* Segmented filter: tabs of a file drawer */
+.cv-admin .cv-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--cv-rule);
+}
+.cv-admin .cv-tab {
+  position: relative;
+  padding: 0.5rem 0.75rem 0.625rem;
+  border: 0;
+  background: none;
+  color: var(--cv-ink-3);
+  cursor: pointer;
+}
+.cv-admin .cv-tab:hover {
+  color: var(--cv-ink);
+}
+.cv-admin .cv-tab[aria-pressed='true'] {
+  color: var(--cv-ink);
+  font-weight: 500;
+}
+.cv-admin .cv-tab[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0.75rem -1px;
+  height: 2px;
+  background: var(--cv-navy);
+}
+
+/* ---------- Stamp: state as a rubber stamp ---------- */
+/* Two square rules in the state's ink, the inner one inset, so it never reads as a focus ring. */
+.cv-admin .cv-stamp {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3125rem 0.625rem;
+  border: 2px solid currentColor;
+  border-radius: 1px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.07em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.cv-admin .cv-stamp::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border: 1px solid currentColor;
+  pointer-events: none;
+}
+.cv-admin .cv-stamp-pending {
+  color: var(--cv-ink);
+}
+.cv-admin .cv-stamp-urgent,
+.cv-admin .cv-stamp-modify {
+  color: var(--cv-amber);
+}
+.cv-admin .cv-stamp-due,
+.cv-admin .cv-stamp-reject,
+.cv-admin .cv-stamp-expired {
+  color: var(--cv-red);
+}
+.cv-admin .cv-stamp-approve {
+  color: var(--cv-green);
+}
+
+/* Deadline in the register */
+.cv-admin .cv-deadline {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cv-admin .cv-deadline.is-urgent {
+  color: var(--cv-amber);
+  font-weight: 600;
+}
+.cv-admin .cv-deadline.is-due {
+  color: var(--cv-red);
+  font-weight: 600;
+}
+.cv-admin .cv-deadline.is-closed {
+  color: var(--cv-ink-3);
+}
+
+/* ---------- Sheet (the document) ---------- */
+.cv-admin .cv-sheet {
+  background: var(--cv-sheet);
+  border: 1px solid var(--cv-rule);
+  border-radius: var(--cv-radius);
+}
+.cv-admin .cv-sheet-body {
+  padding: 2rem 2.25rem;
+}
+.cv-admin .cv-sheet-section + .cv-sheet-section {
+  margin-top: 2rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--cv-rule-soft);
+}
+
+/* ---------- Register (inbox ledger) ---------- */
+.cv-admin .cv-register {
+  width: 100%;
+  border-collapse: collapse;
+}
+.cv-admin .cv-register th {
+  padding: 0.75rem 1rem;
+  text-align: left;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--cv-ink-3);
+  border-bottom: 1px solid var(--cv-rule);
+}
+.cv-admin .cv-register td {
+  padding: 1rem;
+  vertical-align: top;
+  border-bottom: 1px solid var(--cv-rule-soft);
+}
+.cv-admin .cv-register tbody tr {
+  cursor: pointer;
+  transition: background-color 140ms var(--cv-ease);
+}
+.cv-admin .cv-register tbody tr:hover {
+  background: var(--cv-sheet-tint);
+}
+.cv-admin .cv-register tbody tr:last-child td {
+  border-bottom: 0;
+}
+.cv-admin .cv-register-type {
+  font-family: var(--cv-serif);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+.cv-admin .cv-register-type:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---------- Data table inside a file ---------- */
+.cv-admin .cv-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+.cv-admin .cv-table th {
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  text-align: left;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--cv-ink-3);
+  border-bottom: 1px solid var(--cv-rule);
+  vertical-align: bottom;
+}
+.cv-admin .cv-table td {
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  border-bottom: 1px solid var(--cv-rule-soft);
+}
+.cv-admin .cv-table .is-right {
+  text-align: right;
+}
+/* A profile the proposal withdraws is struck through like a line in a file. */
+.cv-admin .cv-table tr.is-struck td {
+  color: var(--cv-red);
+}
+.cv-admin .cv-table tr.is-struck .cv-strike {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+/* Key-value ledger */
+.cv-admin .cv-kv {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 1.5rem;
+  font-size: 0.9375rem;
+}
+.cv-admin .cv-kv dt,
+.cv-admin .cv-kv dd {
+  padding: 0.4375rem 0;
+  border-bottom: 1px solid var(--cv-rule-soft);
+}
+.cv-admin .cv-kv dt {
+  color: var(--cv-ink-2);
+}
+.cv-admin .cv-kv dd {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Q&A pairs with margin notes ---------- */
+.cv-admin .cv-pair + .cv-pair {
+  margin-top: 1.5rem;
+}
+.cv-admin .cv-pair-q {
+  font-family: var(--cv-serif);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+.cv-admin .cv-pair-index {
+  display: inline-block;
+  min-width: 1.75rem;
+  color: var(--cv-ink-3);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.cv-admin .cv-pair-a {
+  margin-top: 0.25rem;
+  padding-left: 1.75rem;
+}
+.cv-admin .cv-source + .cv-source {
+  margin-top: 1.25rem;
+}
+.cv-admin .cv-source-title {
+  font-weight: 500;
+}
+.cv-admin .cv-source-text {
+  margin-top: 0.375rem;
+  padding-left: 0.875rem;
+  border-left: 2px solid var(--cv-rule);
+  font-family: var(--cv-serif);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--cv-ink-2);
+}
+.cv-admin .cv-source.is-missing .cv-source-text {
+  border-left-color: var(--cv-red);
+  color: var(--cv-red);
+  font-family: var(--cv-sans);
+}
+
+/* RAG citations */
+.cv-admin .cv-cite {
+  font-family: var(--cv-sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--cv-navy);
+  vertical-align: 0.15em;
+  text-decoration: none;
+  padding: 0 0.125rem;
+  border-radius: 3px;
+}
+.cv-admin .cv-cite:hover {
+  background: var(--cv-navy-wash);
+}
+.cv-admin .cv-cite-missing {
+  font-family: var(--cv-sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--cv-red);
+  background: var(--cv-red-wash);
+  padding: 0.0625rem 0.3125rem;
+  border-radius: 3px;
+  vertical-align: 0.15em;
+}
+.cv-admin .cv-block {
+  scroll-margin-top: 1.5rem;
+}
+.cv-admin .cv-block:target .cv-source-text {
+  border-left-color: var(--cv-navy);
+  background: var(--cv-navy-wash);
+}
+
+/* ---------- Notices ---------- */
+.cv-admin .cv-notice {
+  padding: 0.75rem 1rem;
+  border-radius: var(--cv-radius);
+  font-size: 0.9375rem;
+}
+.cv-admin .cv-notice-amber {
+  background: var(--cv-amber-wash);
+  color: #5f3a00;
+}
+.cv-admin .cv-notice-red {
+  background: var(--cv-red-wash);
+  color: #6e1d17;
+}
+.cv-admin .cv-notice-neutral {
+  background: var(--cv-sheet-tint);
+  color: var(--cv-ink-2);
+}
+
+/* ---------- Resolution (signature block) ---------- */
+.cv-admin .cv-resolution {
+  background: var(--cv-sheet);
+  border: 1px solid var(--cv-ink);
+  border-radius: var(--cv-radius);
+  padding: 1.5rem;
+}
+.cv-admin .cv-outcome {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--cv-rule);
+  border-radius: var(--cv-radius);
+  background: #fff;
+  cursor: pointer;
+  transition:
+    border-color 160ms var(--cv-ease),
+    background-color 160ms var(--cv-ease);
+}
+.cv-admin .cv-outcome + .cv-outcome {
+  margin-top: 0.5rem;
+}
+.cv-admin .cv-outcome:hover {
+  border-color: var(--cv-ink-3);
+}
+.cv-admin .cv-outcome:focus-within {
+  outline: 2px solid var(--cv-navy);
+  outline-offset: 2px;
+}
+.cv-admin .cv-outcome.is-selected {
+  border-color: var(--cv-navy);
+  background: var(--cv-navy-wash);
+}
+.cv-admin .cv-outcome.is-selected.is-reject {
+  border-color: var(--cv-red);
+  background: var(--cv-red-wash);
+}
+.cv-admin .cv-outcome input {
+  margin-top: 0.25rem;
+  accent-color: var(--cv-navy);
+}
+.cv-admin .cv-outcome-name {
+  font-weight: 600;
+}
+.cv-admin .cv-outcome-effect {
+  font-size: 0.875rem;
+  color: var(--cv-ink-2);
+}
+.cv-admin .cv-proposed {
+  margin-left: 0.375rem;
+  padding: 0.0625rem 0.375rem;
+  border-radius: 3px;
+  background: var(--cv-desk);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--cv-ink-2);
+}
+.cv-admin .cv-confirm {
+  margin-top: 1.25rem;
+  padding: 1rem;
+  border-radius: var(--cv-radius);
+  background: var(--cv-navy-wash);
+}
+.cv-admin .cv-confirm.is-reject {
+  background: var(--cv-red-wash);
+}
+.cv-admin .cv-confirm:focus {
+  outline: 2px solid var(--cv-navy);
+  outline-offset: 2px;
+}
+
+/* ---------- Skeleton ---------- */
+.cv-admin .cv-skeleton {
+  border-radius: var(--cv-radius);
+  background: var(--cv-desk-deep);
+  animation: cv-pulse 1.4s ease-in-out infinite;
+}
+@keyframes cv-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cv-admin *,
+  .cv-admin *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---------- Case layout ---------- */
+.cv-admin .cv-case {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22rem;
+  gap: 1.75rem;
+  align-items: start;
+}
+.cv-admin .cv-case.is-editing {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.cv-admin .cv-case-aside {
+  position: sticky;
+  top: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.cv-admin .cv-case-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.cv-admin .cv-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  margin-top: 1.25rem;
+  font-size: 0.875rem;
+}
+.cv-admin .cv-meta dt {
+  color: var(--cv-ink-3);
+}
+.cv-admin .cv-reasons-block {
+  margin-top: 1.5rem;
+  padding: 1rem 1.125rem;
+  background: var(--cv-sheet-tint);
+  border-radius: var(--cv-radius);
+}
+.cv-admin .cv-qa-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 2rem;
+}
+@media (max-width: 1279px) {
+  .cv-admin .cv-case,
+  .cv-admin .cv-case.is-editing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cv-admin .cv-case-aside {
+    position: static;
+  }
+  .cv-admin .cv-qa-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 639px) {
+  .cv-admin .cv-title {
+    font-size: 1.625rem;
+  }
+  .cv-admin .cv-sheet-body {
+    padding: 1.25rem 1rem;
+  }
+  .cv-admin .cv-resolution {
+    padding: 1.125rem 1rem;
+  }
+}
+
+/* Inbox on phones: the register becomes a list with the deadline first */
+.cv-admin .cv-register-list {
+  display: none;
+}
+@media (max-width: 767px) {
+  .cv-admin .cv-register {
+    display: none;
+  }
+  .cv-admin .cv-register-list {
+    display: block;
+  }
+  .cv-admin .cv-register-list > li + li {
+    border-top: 1px solid var(--cv-rule-soft);
+  }
+  .cv-admin .cv-register-list > li > a {
+    display: block;
+    padding: 1rem;
+  }
+}
+.cv-admin .cv-nav.cv-nav-tight {
+  margin-top: 0;
+}
+.cv-admin .cv-section-body {
+  margin-top: 1rem;
+}
+
+/* The stamp on the file cover is read first: give it the weight of a real stamp. */
+.cv-admin .cv-case-head .cv-stamp {
+  padding: 0.4375rem 0.875rem;
+  font-size: 1rem;
+}
+
+/* Each section of the file is its own component, so siblings are the hosts. */
+.cv-admin app-review-panel + app-review-panel > .cv-sheet-section,
+.cv-admin app-review-panel + app-review-sources .cv-sheet-section {
+  margin-top: 2rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--cv-rule-soft);
+}
+
+/* Status select: a control, not a static label. */
+.cv-admin select.cv-field {
+  appearance: none;
+  padding-right: 2rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%235d6371' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  cursor: pointer;
+}
+
+/* Phones: the filters stay one strip that scrolls, with the rule under all of it. */
+@media (max-width: 767px) {
+  .cv-admin .cv-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .cv-admin .cv-tab {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+
+/* Signature line of a resolution: who signs, under a rule. */
+.cv-admin .cv-signature {
+  margin-top: 1.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--cv-ink);
+  font-size: 0.8125rem;
+  color: var(--cv-ink-2);
+}
+
+/* The decision explained: a ruled annex closing the file. */
+.cv-admin .cv-explain {
+  margin-top: 2rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--cv-rule);
+}
+.cv-admin .cv-explain-title {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.cv-admin .cv-text-red {
+  color: var(--cv-red);
+}
+.cv-admin .cv-resolution.is-approve {
+  border-color: var(--cv-green);
+}
+.cv-admin .cv-resolution.is-modify {
+  border-color: var(--cv-amber);
+}
+.cv-admin .cv-resolution.is-reject,
+.cv-admin .cv-resolution.is-expired {
+  border-color: var(--cv-red);
+}
+
+/* ---------- Login: portada del expediente ---------- */
+/* La portada es la tapa en tinta del expediente; el formulario, la primera hoja sobre el escritorio. */
+.cv-admin.cv-login {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(24rem, 1fr);
+  min-height: 100vh;
+}
+.cv-admin .cv-login-cover {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2.5rem;
+  padding: 2.5rem 3.5rem;
+  overflow: hidden;
+  background: var(--cv-ink);
+  color: var(--cv-sheet);
+  isolation: isolate;
+}
+.cv-admin .cv-login-watermark {
+  position: absolute;
+  z-index: -1;
+  right: -9%;
+  bottom: -7%;
+  height: 96%;
+  width: auto;
+  opacity: 0.06;
+  pointer-events: none;
+  user-select: none;
+  animation: cv-login-settle-mark 1400ms var(--cv-ease) both;
+}
+.cv-admin .cv-login-cover-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid rgba(252, 251, 248, 0.16);
+}
+.cv-admin .cv-login-crest {
+  width: auto;
+  height: 3.5rem;
+}
+.cv-admin .cv-login-institution {
+  font-family: var(--cv-serif);
+  font-size: 1.0625rem;
+  font-weight: 500;
+  color: #c9cfdb;
+}
+.cv-admin .cv-login-cover-title {
+  margin-block: auto;
+  max-width: 34rem;
+}
+.cv-admin .cv-login-brand {
+  font-family: var(--cv-serif);
+  font-size: clamp(3.5rem, 7vw, 6rem);
+  font-weight: 600;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  color: var(--cv-sheet);
+}
+.cv-admin .cv-login-lede {
+  margin-top: 1.5rem;
+  max-width: 30rem;
+  font-family: var(--cv-serif);
+  font-size: 1.1875rem;
+  line-height: 1.55;
+  color: #c9cfdb;
+  text-wrap: pretty;
+}
+.cv-admin .cv-login-motto {
+  font-family: var(--cv-serif);
+  font-style: italic;
+  font-size: 0.9375rem;
+  color: #a3abbb;
+}
+.cv-admin .cv-login-desk {
+  display: grid;
+  place-items: center;
+  padding: 2.5rem 2rem;
+  background: var(--cv-desk);
+}
+.cv-admin .cv-login-sheet {
+  position: relative;
+  width: 100%;
+  max-width: 26rem;
+  padding: 2.25rem 2.25rem 1.75rem;
+  background: var(--cv-sheet);
+  border: 1px solid var(--cv-rule);
+  border-radius: var(--cv-radius);
+  animation: cv-login-settle 700ms var(--cv-ease) both;
+}
+.cv-admin .cv-login-title {
+  font-family: var(--cv-serif);
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+/* Sello impreso sobre el borde de la hoja, como en un expediente físico. */
+.cv-admin .cv-login-sheet > .cv-stamp {
+  position: absolute;
+  top: -0.875rem;
+  right: 1.5rem;
+  background: var(--cv-sheet);
+  color: var(--cv-ink);
+  font-size: 0.8125rem;
+  transform: rotate(-3deg);
+}
+.cv-admin .cv-login-note {
+  margin-top: 0.75rem;
+  color: var(--cv-ink-2);
+  text-wrap: pretty;
+}
+.cv-admin .cv-login-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 1.125rem;
+  margin-top: 1.75rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--cv-rule-soft);
+}
+.cv-admin .cv-login-fields .cv-label {
+  display: block;
+  margin-bottom: 0.375rem;
+}
+.cv-admin .cv-login-fields .cv-field {
+  min-height: 2.75rem;
+}
+.cv-admin .cv-login-fields .cv-field[aria-invalid='true'] {
+  border-color: var(--cv-red);
+}
+/* Ver u ocultar la clave: botón dentro del campo. */
+.cv-admin .cv-login-secret {
+  position: relative;
+}
+.cv-admin .cv-login-secret .cv-field {
+  padding-right: 3rem;
+}
+.cv-admin .cv-login-reveal {
+  position: absolute;
+  top: 50%;
+  right: 0.25rem;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--cv-radius);
+  background: none;
+  color: var(--cv-ink-3);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition:
+    background-color 160ms var(--cv-ease),
+    color 160ms var(--cv-ease);
+}
+.cv-admin .cv-login-reveal:hover {
+  background: var(--cv-sheet-tint);
+  color: var(--cv-ink);
+}
+.cv-admin .cv-login-reveal[aria-pressed='true'] {
+  color: var(--cv-navy);
+}
+.cv-admin .cv-login-reveal svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cv-admin .cv-login-field-error {
+  margin-top: 0.375rem;
+  font-size: 0.8125rem;
+  color: #6e1d17;
+}
+.cv-admin .cv-login-error {
+  margin-top: 1.25rem;
+}
+.cv-admin .cv-login-submit {
+  width: 100%;
+  min-height: 2.75rem;
+  margin-top: 1.5rem;
+}
+.cv-admin .cv-login-signature {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-top: 2rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--cv-ink);
+  font-size: 0.8125rem;
+  color: var(--cv-ink-2);
+}
+.cv-admin .cv-login-signature span:last-child {
+  color: var(--cv-ink-3);
+}
+@keyframes cv-login-settle {
+  from {
+    opacity: 0.4;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes cv-login-settle-mark {
+  from {
+    transform: scale(1.05);
+  }
+  to {
+    transform: none;
+  }
+}
+@media (max-width: 960px) {
+  .cv-admin.cv-login {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cv-admin .cv-login-cover {
+    gap: 1.75rem;
+    padding: 1.5rem 1.25rem 2rem;
+  }
+  .cv-admin .cv-login-cover-head {
+    padding-bottom: 1rem;
+  }
+  .cv-admin .cv-login-crest {
+    height: 2.75rem;
+  }
+  .cv-admin .cv-login-brand {
+    font-size: 3.25rem;
+  }
+  .cv-admin .cv-login-lede {
+    margin-top: 0.875rem;
+    font-size: 1.0625rem;
+  }
+  .cv-admin .cv-login-watermark {
+    right: -30%;
+    bottom: -40%;
+    height: 160%;
+  }
+  .cv-admin .cv-login-desk {
+    align-items: start;
+    padding: 1.5rem 1rem 3rem;
+  }
+  .cv-admin .cv-login-sheet {
+    padding: 1.5rem 1.25rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cv-admin .cv-login-sheet,
+  .cv-admin .cv-login-watermark {
+    animation: none;
+  }
+}
+
+/* ---------- Marca del rail ---------- */
+.cv-admin .cv-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.cv-admin .cv-brand-crest {
+  flex: none;
+  width: auto;
+  height: 2.5rem;
+}

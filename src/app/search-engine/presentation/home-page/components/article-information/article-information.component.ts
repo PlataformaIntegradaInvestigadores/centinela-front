@@ -13,12 +13,16 @@ import {
   BehaviorSubject,
   catchError,
   EMPTY,
+  exhaustMap,
+  filter,
   Observable,
   of,
   Subscription,
   switchMap,
+  take,
   tap,
   timeout,
+  timer,
 } from 'rxjs';
 import {
   Article,
@@ -28,8 +32,10 @@ import {
 import { ArticleService } from '../../../../domain/services/article.service';
 import {
   GenerateQaResponse,
+  isQaReviewTicket,
   LLMSearchService,
   QaPair,
+  QaReviewTicket,
 } from '../../../../domain/services/llm_search.service';
 import { PageEvent } from '@angular/material/paginator';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -38,6 +44,8 @@ type PublicationDateFilter = 'any' | 'year0' | 'year1' | 'year2' | 'custom';
 
 /** Si el asistente no responde a tiempo, se retira la tarjeta en silencio (Criterio 3). */
 const QA_REQUEST_TIMEOUT_MS = 90_000;
+/** Intervalo de sondeo de una respuesta retenida para revisión humana (governance-service). */
+const QA_REVIEW_POLL_MS = 15_000;
 
 @Component({
   selector: 'app-article-information',
@@ -93,10 +101,12 @@ export class ArticleInformationComponent implements OnInit, OnChanges, OnDestroy
   qaPairs: QaPair[] = [];
   qaStatus = '';
   qaLoading = false;
+  /** La respuesta quedó retenida para revisión humana y se sondea hasta que se libere. */
+  qaUnderReview = false;
   private qaRequestSub: Subscription | null = null;
 
   get showQaCard(): boolean {
-    return this.qaLoading || this.qaPairs.length > 0;
+    return this.qaLoading || this.qaUnderReview || this.qaPairs.length > 0;
   }
 
   constructor(
@@ -340,6 +350,7 @@ export class ArticleInformationComponent implements OnInit, OnChanges, OnDestroy
     this.qaPairs = [];
     this.qaStatus = '';
     this.qaLoading = false;
+    this.qaUnderReview = false;
   }
 
   private requestQaGeneration(articles: ArticleResult[]) {
@@ -358,8 +369,10 @@ export class ArticleInformationComponent implements OnInit, OnChanges, OnDestroy
       .generateQa(this.query, documents)
       .pipe(
         timeout({ first: QA_REQUEST_TIMEOUT_MS }),
+        switchMap((result) => (isQaReviewTicket(result) ? this.awaitQaReview(result) : of(result))),
         catchError((error) => {
-          // Fallo o demora: retirar tarjeta sin mensaje molesto.
+          // Fallo, demora o denegación (403, también rechazo o vencimiento de la revisión):
+          // retirar tarjeta sin mensaje molesto.
           console.error('Error generating QA', error);
           this.resetQaState();
           return EMPTY;
@@ -368,6 +381,7 @@ export class ArticleInformationComponent implements OnInit, OnChanges, OnDestroy
       .subscribe({
         next: (response: GenerateQaResponse) => {
           this.qaLoading = false;
+          this.qaUnderReview = false;
           this.qaStatus = response.status || '';
           this.qaPairs = response.qa_pairs || [];
           // Si falló o vino vacío: ocultar la tarjeta por completo.
@@ -377,5 +391,17 @@ export class ArticleInformationComponent implements OnInit, OnChanges, OnDestroy
           }
         },
       });
+  }
+
+  // shortcut: polls while the page stays open; a reload loses the ticket. Persist it if users
+  // need to come back to a held answer later.
+  private awaitQaReview(ticket: QaReviewTicket): Observable<GenerateQaResponse> {
+    this.qaLoading = false;
+    this.qaUnderReview = true;
+    return timer(QA_REVIEW_POLL_MS, QA_REVIEW_POLL_MS).pipe(
+      exhaustMap(() => this.llmSearchService.pollQaReview(ticket)),
+      filter((response): response is GenerateQaResponse => response !== null),
+      take(1),
+    );
   }
 }

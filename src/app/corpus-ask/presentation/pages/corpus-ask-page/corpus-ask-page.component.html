@@ -1,0 +1,160 @@
+<div class="corpus-ask bg-gray-50/60">
+  <div class="container mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+    <header class="mb-6">
+      <p class="text-xs font-semibold uppercase tracking-wider text-primary_tailwind">
+        Document question answering
+      </p>
+      <h1 class="mt-1 text-2xl font-bold text-gray-900 sm:text-3xl">Ask the corpus</h1>
+      <p class="mt-2 text-sm text-gray-600 sm:text-base">
+        Ask a question about the indexed publications. The answer cites its sources as [n]. A
+        governance policy checks every answer, and some are reviewed by a supervisor before they are
+        shown.
+      </p>
+    </header>
+
+    <form
+      class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
+      [formGroup]="form"
+      (ngSubmit)="submit()"
+      novalidate
+    >
+      <label for="corpus-question" class="block text-sm font-semibold text-gray-900">
+        Your question
+      </label>
+      <textarea
+        id="corpus-question"
+        rows="3"
+        formControlName="query"
+        [attr.maxlength]="maxQueryLength"
+        aria-describedby="corpus-question-hint"
+        class="mt-2 w-full rounded-lg border border-gray-300 p-3 text-sm focus:border-primary_tailwind focus:outline-none focus:ring-2 focus:ring-primary_tailwind/30"
+        placeholder="E.g. Which methods are used to detect algorithmic bias in recommender systems?"
+        (keydown.control.enter)="submit()"
+      ></textarea>
+      <div class="mt-2 flex flex-wrap items-center justify-between gap-3">
+        <p id="corpus-question-hint" class="text-xs text-gray-500">
+          <span *ngIf="query.touched && !query.value.trim(); else hint" class="text-red-700">
+            Write a question first.
+          </span>
+          <ng-template #hint>Ctrl + Enter also sends the question.</ng-template>
+        </p>
+        <button
+          type="submit"
+          class="ask-button inline-flex items-center gap-2 rounded-lg bg-primary_tailwind px-4 py-2 text-sm font-semibold text-white shadow-sm hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+          [disabled]="loading && !underReview"
+        >
+          <fa-icon
+            [icon]="underReview ? faHourglassHalf : loading ? faSpinner : faPaperPlane"
+            [spin]="loading && !underReview"
+          ></fa-icon>
+          {{ underReview ? 'In review…' : loading ? 'Searching…' : 'Ask' }}
+        </button>
+      </div>
+    </form>
+
+    <section class="mt-6" aria-live="polite">
+      <p
+        *ngIf="underReview"
+        class="review-note rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900"
+        role="status"
+      >
+        A supervisor is reviewing this answer before it is shown. This page checks again every 15
+        seconds; asking another question cancels the wait.
+      </p>
+
+      <p
+        *ngIf="loading && !underReview"
+        class="loading-note flex items-center gap-2 text-sm text-gray-600"
+        role="status"
+      >
+        <fa-icon [icon]="faSpinner" [spin]="true"></fa-icon>
+        Searching the documents and writing the answer…
+      </p>
+
+      <div
+        *ngIf="error"
+        class="corpus-error flex gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900"
+        role="alert"
+      >
+        <fa-icon [icon]="faCircleExclamation" class="mt-0.5"></fa-icon>
+        <div>
+          <p class="font-semibold">
+            {{ error.kind === 'denied' ? 'Answer withheld' : 'Could not get an answer' }}
+          </p>
+          <p class="mt-1">{{ error.message }}</p>
+        </div>
+      </div>
+
+      <article
+        *ngIf="answer"
+        class="corpus-answer rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
+      >
+        <p
+          *ngIf="reviewed"
+          class="reviewed-note mb-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900"
+        >
+          A supervisor reviewed this answer before release and may have corrected it.
+        </p>
+        <h2 class="text-base font-semibold text-gray-900">Answer</h2>
+        <p class="answer-text mt-2 whitespace-pre-line text-sm leading-relaxed text-gray-800">
+          <ng-container *ngFor="let segment of segments">
+            <ng-container *ngIf="segment.kind === 'text'">{{ segment.text }}</ng-container>
+            <ng-container *ngIf="segment.kind === 'citation'">
+              <button
+                *ngIf="segment.resolved; else unresolved"
+                type="button"
+                class="citation align-super text-xs font-semibold text-primary_tailwind underline"
+                [attr.aria-label]="'Source ' + segment.citation"
+                (click)="showSource(segment.citation)"
+              >
+                [{{ segment.citation }}]
+              </button>
+              <ng-template #unresolved>
+                <span class="align-super text-xs text-gray-400">[{{ segment.citation }}]</span>
+              </ng-template>
+            </ng-container>
+          </ng-container>
+        </p>
+
+        <h2 class="mt-6 flex items-center gap-2 text-base font-semibold text-gray-900">
+          <fa-icon [icon]="faBookOpen" class="text-primary_tailwind"></fa-icon>
+          Sources
+        </h2>
+        <p *ngIf="answer.blocks.length === 0" class="mt-2 text-sm text-gray-500">
+          The answer came without sources.
+        </p>
+        <ol class="sources mt-2 space-y-2">
+          <li
+            *ngFor="let source of answer.blocks; let i = index; trackBy: trackSource"
+            [id]="'source-' + (i + 1)"
+            tabindex="-1"
+            class="source flex gap-3 rounded-lg border border-gray-100 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary_tailwind/40"
+          >
+            <span class="font-semibold text-gray-500">[{{ i + 1 }}]</span>
+            <div>
+              <p class="font-medium text-gray-900">{{ source.title }}</p>
+              <p class="text-gray-600">
+                <span *ngIf="source.authors_mention || source.authors_raw">
+                  {{ source.authors_mention || source.authors_raw }}
+                </span>
+                <span *ngIf="source.year"> · {{ source.year }}</span>
+                <ng-container *ngIf="source.doi_raw">
+                  ·
+                  <a
+                    *ngIf="doiUrl(source.doi_raw) as url; else doiText"
+                    [href]="url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="text-primary_tailwind underline"
+                    >DOI {{ source.doi_raw }}</a
+                  >
+                  <ng-template #doiText>DOI {{ source.doi_raw }}</ng-template>
+                </ng-container>
+              </p>
+            </div>
+          </li>
+        </ol>
+      </article>
+    </section>
+  </div>
+</div>

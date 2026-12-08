@@ -21,7 +21,25 @@ export class Node implements d3.SimulationNodeDatum {
   expandStatus?: 'success' | 'empty';
   isSelected = false;
   isExpanded = false;
+  // Overrides opcionales: si no se definen, r/fontSize usan las formulas de siempre
+  // (asi el grafo de Relevant Authors no cambia).
+  radius?: number;
+  labelSize?: number;
+  showLabel = true;
+  // Con nodos pequenos el nombre no cabe dentro del circulo: se dibuja debajo.
+  labelBelow = false;
+  // Layout fijo (anillos): posicion relativa al centro y angulo de la etiqueta radial
+  anchor?: { x: number; y: number };
+  labelAngle?: number;
+  // Nombre partido en renglones (p. ej. nombre / apellido) para que quepa en el circulo
+  labelLines?: string[];
+  hovered = false;
   popover: PopoverNode;
+
+  /** Tras arrastrar, el central y los nodos con posicion fija se quedan donde se sueltan. */
+  get staysPinned(): boolean {
+    return this.level === 0 || this.anchor !== undefined;
+  }
 
   constructor(
     id: string | number,
@@ -46,6 +64,7 @@ export class Node implements d3.SimulationNodeDatum {
   };
 
   get r() {
+    if (this.radius !== undefined) return this.radius;
     if (this.weight) {
       if (this.totalNodes <= 50) {
         return Math.sqrt(this.weight) * 50;
@@ -64,6 +83,7 @@ export class Node implements d3.SimulationNodeDatum {
   }
 
   get fontSize() {
+    if (this.labelSize !== undefined) return this.labelSize + 'px';
     if (this.weight) {
       if (this.totalNodes <= 50) {
         return Math.max(16, Math.sqrt(this.weight) * 14) + 'px';

@@ -187,6 +187,13 @@
   line-height: 1.45;
 }
 
+.qa-review-note {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: #4b5563;
+  line-height: 1.45;
+}
+
 @keyframes qa-shimmer {
   0% {
     background-position: 100% 0;

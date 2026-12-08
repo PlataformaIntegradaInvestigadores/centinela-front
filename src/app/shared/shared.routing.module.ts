@@ -42,6 +42,13 @@ const routes: Routes = [
           ),
       },
       {
+        // RAG gobernado: governance-service decide si la respuesta se entrega, se retiene o
+        // se deniega. Sin researcherOnlyGuard, igual que team-builder.
+        path: 'ask',
+        loadChildren: () =>
+          import('src/app/corpus-ask/corpus-ask.module').then((m) => m.CorpusAskModule),
+      },
+      {
         path: 'about-us',
         loadChildren: () =>
           import('src/app/search-engine/presentation/about-us/about-us.module').then(

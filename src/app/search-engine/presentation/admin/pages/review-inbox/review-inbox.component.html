@@ -1,0 +1,170 @@
+<div class="flex flex-wrap items-end justify-between gap-6">
+  <div class="min-w-0">
+    <h1 class="cv-title">Revisión humana</h1>
+    <p class="cv-lede" aria-live="polite">
+      <ng-container *ngIf="!loading && !error && status === 'pending' && cases.length; else plain">
+        <strong class="cv-num">{{ cases.length }}</strong>
+        {{ cases.length === 1 ? 'expediente espera' : 'expedientes esperan' }} tu
+        decisión<ng-container *ngIf="nextDeadline"
+          >; el primero vence en <strong class="cv-num">{{ nextDeadline }}</strong></ng-container
+        >. Si nadie resuelve uno antes de su plazo, se deniega y no llega al usuario.
+      </ng-container>
+      <ng-template #plain>
+        Salidas que la gobernanza retuvo. Si nadie resuelve una antes de su plazo, se deniega y no
+        llega al usuario.
+      </ng-template>
+    </p>
+  </div>
+  <form
+    class="flex w-full items-end gap-2 sm:w-auto"
+    (ngSubmit)="open(caseIdInput)"
+    aria-label="Abrir expediente por identificador"
+  >
+    <div class="min-w-0 flex-1 sm:w-64 sm:flex-none">
+      <label for="caseId" class="cv-label">Abrir por ID</label>
+      <input
+        id="caseId"
+        name="caseId"
+        class="cv-field"
+        style="margin-top: 0.25rem"
+        [(ngModel)]="caseIdInput"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Ej.: qa-0001…"
+      />
+    </div>
+    <button type="submit" class="cv-btn cv-btn-quiet" [disabled]="!caseIdInput.trim()">
+      Abrir
+    </button>
+  </form>
+</div>
+
+<div class="mt-8 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+  <div role="group" aria-label="Tipo de caso" class="cv-tabs flex-1">
+    <button
+      *ngFor="let filter of typeFilters"
+      type="button"
+      class="cv-tab"
+      (click)="setType(filter.value)"
+      [attr.aria-pressed]="caseType === filter.value"
+    >
+      {{ filter.label }}
+    </button>
+  </div>
+  <div class="flex items-center gap-2">
+    <label for="status" class="cv-label">Estado</label>
+    <select
+      id="status"
+      name="status"
+      class="cv-field"
+      style="width: auto"
+      [ngModel]="status"
+      (ngModelChange)="setStatus($event)"
+    >
+      <option *ngFor="let filter of statusFilters" [ngValue]="filter.value">
+        {{ filter.label }}
+      </option>
+    </select>
+  </div>
+</div>
+
+<section class="cv-sheet mt-4" aria-label="Expedientes">
+  <app-review-error
+    *ngIf="error"
+    class="block"
+    style="padding: 1.25rem"
+    [message]="error"
+    [traceId]="traceId"
+    actionLabel="Reintentar"
+    (action)="load()"
+  ></app-review-error>
+
+  <ng-container *ngIf="!error">
+    <table class="cv-register" *ngIf="cases.length">
+      <caption class="sr-only">
+        Expedientes
+        {{
+          statusLabel.toLowerCase()
+        }}, por vencimiento
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col" style="width: 11rem">{{ status === 'pending' ? 'Plazo' : 'Estado' }}</th>
+          <th scope="col">Expediente</th>
+          <th scope="col">Motivo de la retención</th>
+          <th scope="col" style="width: 10rem">Recibido</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let summary of cases" (click)="open(summary.case_id)">
+          <td>
+            <app-review-deadline
+              [status]="summary.status"
+              [expiresAt]="summary.expires_at"
+              [now]="now"
+            ></app-review-deadline>
+          </td>
+          <td>
+            <a
+              class="cv-register-type"
+              [routerLink]="['/admin/dashboard/reviews', summary.case_id]"
+              (click)="$event.stopPropagation()"
+              >{{ typeLabels[summary.case_type] }}</a
+            >
+            <div class="cv-id" translate="no">{{ summary.case_id }}</div>
+          </td>
+          <td>
+            <app-review-reasons [codes]="summary.reason_codes"></app-review-reasons>
+          </td>
+          <td class="cv-num whitespace-nowrap" style="color: var(--cv-ink-2)">
+            {{ summary.created_at | reviewDate }}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <ul class="cv-register-list" *ngIf="cases.length">
+      <li *ngFor="let summary of cases">
+        <a [routerLink]="['/admin/dashboard/reviews', summary.case_id]">
+          <app-review-deadline
+            [status]="summary.status"
+            [expiresAt]="summary.expires_at"
+            [now]="now"
+          ></app-review-deadline>
+          <p class="cv-register-type" style="margin-top: 0.25rem">
+            {{ typeLabels[summary.case_type] }}
+          </p>
+          <app-review-reasons
+            class="block"
+            style="margin-top: 0.125rem; color: var(--cv-ink-2)"
+            [codes]="summary.reason_codes"
+          ></app-review-reasons>
+          <p class="cv-id" translate="no" style="margin-top: 0.25rem">{{ summary.case_id }}</p>
+        </a>
+      </li>
+    </ul>
+
+    <div *ngIf="loading" class="flex flex-col gap-3" style="padding: 1.25rem" aria-hidden="true">
+      <div class="cv-skeleton" style="height: 2.75rem"></div>
+      <div class="cv-skeleton" style="height: 2.75rem"></div>
+      <div class="cv-skeleton" style="height: 2.75rem"></div>
+    </div>
+    <p *ngIf="loading" class="sr-only" role="status">Cargando expedientes…</p>
+
+    <div *ngIf="!loading && cases.length === 0" style="padding: 2rem 1.5rem" role="status">
+      <p class="cv-section-title">No hay expedientes {{ statusLabel.toLowerCase() }}.</p>
+      <p *ngIf="status === 'pending'" class="cv-section-note" style="font-size: 0.9375rem">
+        Aparecen aquí cuando la política de un servicio gobernado retiene una respuesta del
+        asistente de preguntas, una lista del recomendador o una respuesta del RAG.
+      </p>
+    </div>
+    <div
+      *ngIf="!loading && nextCursor"
+      style="padding: 1rem; border-top: 1px solid var(--cv-rule-soft)"
+    >
+      <button type="button" class="cv-btn cv-btn-quiet" (click)="load(nextCursor)">
+        Cargar más
+      </button>
+    </div>
+  </ng-container>
+</section>
