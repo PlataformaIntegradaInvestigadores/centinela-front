@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterTestingModule } from '@angular/router/testing';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, Subject, throwError } from 'rxjs';
 import { CorpusPageComponent } from './corpus-page.component';
@@ -138,6 +139,50 @@ describe('CorpusPageComponent: synthetic responses only', () => {
     component.descriptor = '';
     component.applyFilters();
     expect(component.query).toEqual({ limit: 20, offset: 0 });
+  });
+
+  it('resolves and pins the publication before queries, pagination and detail', () => {
+    const published = 'a'.repeat(64);
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    const metadata = new Subject<CorpusSummary>();
+    service.summary.and.returnValue(metadata);
+    fixture.detectChanges();
+    expect(service.articles).not.toHaveBeenCalled();
+    metadata.next({ ...summary, release_id: published });
+    metadata.complete();
+
+    expect(component.release).toBe(published);
+    expect(service.articles).toHaveBeenCalledOnceWith({ limit: 20, offset: 0 }, published);
+    expect(service.descriptors).toHaveBeenCalledOnceWith(published);
+    expect(navigate.calls.mostRecent().args[1]?.queryParams?.['release']).toBe(published);
+    service.summary.and.returnValue(of({ ...summary, release_id: published }));
+    component.move(1);
+    expect(service.articles).toHaveBeenCalledWith({ limit: 20, offset: 20 }, published);
+    component.select('synthetic');
+    expect(service.article).toHaveBeenCalledWith('synthetic', published);
+  });
+
+  it('recovers a missing linked publication only when the user opens the current one', () => {
+    const missing = 'b'.repeat(64);
+    const current = 'a'.repeat(64);
+    const route = TestBed.inject(ActivatedRoute);
+    const query = new Subject<ReturnType<typeof convertToParamMap>>();
+    spyOnProperty(route, 'queryParamMap', 'get').and.returnValue(query);
+    spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    service.summary.and.callFake((release) =>
+      release === missing
+        ? throwError(() => new HttpErrorResponse({ status: 404 }))
+        : of({ ...summary, release_id: current }),
+    );
+    fixture.detectChanges();
+    query.next(convertToParamMap({ release: missing }));
+    expect(component.state).toBe('error');
+    expect(component.error).toContain('publicación');
+    expect(service.articles).not.toHaveBeenCalled();
+    component.openCurrent();
+    expect(component.state).toBe('ready');
+    expect(component.release).toBe(current);
+    expect(service.descriptors).toHaveBeenCalledWith(current);
   });
 
   it('shows empty results and empty descriptors without inventing data', () => {

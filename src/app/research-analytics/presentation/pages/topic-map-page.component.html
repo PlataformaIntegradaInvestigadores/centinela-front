@@ -66,7 +66,14 @@
         <h2 id="map-network-heading">Relaciones entre temas</h2>
         <p class="hint">
           Círculos mayores representan más artículos. Las líneas conectan temas con vocabulario
-          similar.
+          similar. La posición del círculo organiza el dibujo.
+        </p>
+        <p class="hint">
+          {{ m.nodes.length }} temas del modelo · {{ m.denominator | number }} artículos preparados
+          <ng-container *ngIf="m.start_year != null || m.end_year != null">
+            (intervalo aplicado: {{ m.start_year ?? 'primer año' }}–{{ m.end_year ?? 'último año' }})
+          </ng-container>.
+          <ng-container *ngIf="m.unassigned">{{ m.unassigned | number }} sin tema asignado.</ng-container>
         </p>
         <p *ngIf="!m.denominator" role="status">
           No hay documentos preparados en este intervalo. Amplía los años para ver sus conteos.
@@ -166,6 +173,7 @@
           <div class="section-head">
             <div>
               <h3>{{ label(node, 2) }}</h3>
+              <p *ngIf="node.scope">{{ node.scope }}</p>
               <p class="hint">
                 {{ node.count | number }} de {{ m.denominator | number }} artículos preparados ({{
                   node.share | percent: '1.1-1'
@@ -202,7 +210,7 @@
                       [attr.aria-pressed]="item.term === term"
                       (click)="selectTerm(item.term, true)"
                     >
-                      <span>{{ item.term }}</span>
+                      <span>{{ termLabel(item.term) }}</span>
                       <strong>{{ item.share | percent: '1.1-1' }}</strong>
                     </button>
                   </li>
@@ -382,7 +390,7 @@
                   [attr.aria-pressed]="term === item.term"
                   (click)="selectTerm(item.term)"
                 >
-                  <span class="term-name">{{ item.term }}</span>
+                  <span class="term-name">{{ termLabel(item.term) }}</span>
                   <strong>{{ item.share | percent: '1.1-1' }}</strong>
                   <span class="term-meter" aria-hidden="true"
                     ><i [style.width.%]="item.share * 100"></i
@@ -402,7 +410,7 @@
               </p>
               <dl class="term-weights">
                 <div *ngFor="let item of ranking.items">
-                  <dt>{{ item.term }}</dt>
+                  <dt>{{ termLabel(item.term) }}</dt>
                   <dd>{{ item.nmf_weight | number: '1.3-4' }}</dd>
                 </div>
               </dl>
@@ -415,7 +423,7 @@
               {{ allDocuments ? 'Todos los artículos' : 'Artículos del tema' }}
             </h3>
             <button *ngIf="term" class="secondary" type="button" (click)="selectTerm(term, true)">
-              Quitar filtro «{{ term }}»
+              Quitar filtro «{{ termLabel(term) }}»
             </button>
           </div>
           <p *ngIf="documentState === 'loading'" role="status">Buscando artículos…</p>
@@ -438,7 +446,7 @@
               <p class="hint" role="status">
                 {{ offset + 1 | number }}–{{ offset + docs.items.length | number }} de
                 {{ docs.total | number }}
-                <ng-container *ngIf="term"> con «{{ term }}»</ng-container>.
+                <ng-container *ngIf="term"> con «{{ termLabel(term) }}»</ng-container>.
                 {{
                   docs.order === 'descending_assignment_share_then_article_id'
                     ? 'Ordenados por afinidad con el tema.'

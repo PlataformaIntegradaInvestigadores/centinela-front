@@ -5,10 +5,14 @@ import { environment } from 'src/environments/environment';
 export interface TopicNode {
   topic_id: string;
   terms: string[];
+  label?: string;
+  scope?: string;
   count: number;
   share: number;
 }
 export interface TopicMap {
+  start_year?: number | null;
+  end_year?: number | null;
   release_id: string;
   model_id: string;
   denominator: number;

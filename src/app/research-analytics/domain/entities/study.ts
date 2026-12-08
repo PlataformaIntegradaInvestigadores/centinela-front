@@ -57,6 +57,7 @@ export interface ResearchStudy {
       model_id: string;
       topics: number;
       npmi: number;
+      common_npmi?: number;
       diversity: number;
       coverage: number;
       documents: number;
@@ -82,7 +83,7 @@ export interface ResearchStudy {
     rationale: string;
   };
   topic_model_id: string;
-  topics: { topic_id: string; terms: string[]; npmi: number }[];
+  topics: { topic_id: string; terms: string[]; npmi: number; label?: string; scope?: string }[];
   topic_quality_train: { mean_npmi: number; term_diversity: number };
   topic_quality_test: { mean_npmi: number; term_diversity: number };
   series: Record<string, AnnualPoint[]>;

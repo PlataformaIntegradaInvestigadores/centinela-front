@@ -297,8 +297,10 @@
             {{ p.observed === null ? 'fuera del corte' : p.observed }}.
           </p>
           <p>
-            Descomposición lineal exacta en escala log(1 + conteo). No es SHAP ni una explicación
-            causal. Las contribuciones no se suman en unidades de artículos.
+            Cada barra mide cuánto cambia la estimación al usar el dato del tema en vez del
+            valor de referencia de entrenamiento. La unidad de la barra es log(1 + conteo).
+            Los términos del tema describen documentos. Las barras explican la estimación con sus
+            variables temporales.
           </p>
           <div class="signed-bars" aria-label="Contribuciones en escala logarítmica">
             <div *ngFor="let feature of p.explanation.features; let i = index" class="signed-row">
@@ -622,8 +624,9 @@
         <section *ngIf="study.topic_comparison as comparison" aria-labelledby="candidate-heading">
           <h2 id="candidate-heading">Comparación de modelos temáticos</h2>
           <p>
-            Se ordenan por coherencia de los términos (NPMI) en validación y, en caso de empate, por
-            diversidad. La cobertura indica qué proporción de documentos recibió un tema.
+            La coherencia mide la coincidencia de los términos en documentos. «Coherencia común»
+            usa la misma representación textual para comparar modelos. La cobertura indica qué
+            proporción de documentos recibió un tema.
           </p>
           <div
             class="table-scroll"
@@ -645,7 +648,8 @@
                   <th scope="col">Configuración</th>
                   <th scope="col">Temas</th>
                   <th scope="col">Documentos</th>
-                  <th scope="col">NPMI</th>
+                  <th scope="col">Coherencia común</th>
+                  <th scope="col">Coherencia propia</th>
                   <th scope="col">Diversidad</th>
                   <th scope="col">Cobertura</th>
                 </tr>
@@ -655,6 +659,7 @@
                   <th scope="row">{{ item.candidate_id }}</th>
                   <td>{{ item.topics }}</td>
                   <td>{{ item.documents | number }}</td>
+                  <td>{{ item.common_npmi === undefined ? 'Sin cálculo' : (item.common_npmi | number: '1.3-3') }}</td>
                   <td>{{ item.npmi | number: '1.3-3' }}</td>
                   <td>{{ item.diversity | percent: '1.1-1' }}</td>
                   <td>{{ item.coverage | percent: '1.1-1' }}</td>
@@ -663,9 +668,9 @@
             </table>
           </div>
           <p>
-            Primero según el criterio de validación:
+            Configuración seleccionada en el estudio
             <strong>{{ comparison.selected_by_validation }}</strong
-            >. La interpretación de los temas por especialistas sigue pendiente.
+            >. La evaluación con participantes sigue pendiente.
           </p>
         </section>
         <p>

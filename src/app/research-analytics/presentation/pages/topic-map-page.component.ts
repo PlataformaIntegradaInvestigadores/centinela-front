@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
-import { integerParam, topicLabel, ViewState } from './view-state';
+import { integerParam, termLabel, topicLabel, ViewState } from './view-state';
 import { Subject, of } from 'rxjs';
 import { catchError, switchMap, takeUntil } from 'rxjs/operators';
 import {
@@ -51,6 +51,7 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
   private readonly selection = new Subject<void>();
   private readonly destroyed = new Subject<void>();
   readonly label = topicLabel;
+  readonly termLabel = termLabel;
   appliedThreshold = 0.2;
   rangeError = '';
   width = 720;
@@ -338,7 +339,11 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
   get visibleNodes(): TopicNode[] {
     const query = this.search.trim().toLocaleLowerCase();
     return (this.data?.nodes || []).filter(
-      (node) => !query || node.terms.some((term) => term.toLocaleLowerCase().includes(query)),
+      (node) =>
+        !query ||
+        [this.label(node), ...node.terms.map(termLabel)].some((value) =>
+          value.toLocaleLowerCase().includes(query),
+        ),
     );
   }
   get pageSize(): number {
@@ -373,7 +378,7 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
   }
   nodeCaption(node: TopicNode): string {
     if (this.compactGraph) return String(this.nodeNumber(node));
-    const caption = node.terms[0] || node.topic_id;
+    const caption = this.label(node, 1);
     const limit = this.width < 450 ? 11 : 19;
     return caption.length > limit ? caption.slice(0, limit) + '…' : caption;
   }

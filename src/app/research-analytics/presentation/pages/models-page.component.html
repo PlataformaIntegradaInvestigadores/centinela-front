@@ -17,6 +17,10 @@
     </div>
     <section class="panel" *ngIf="page as data" aria-labelledby="registered-heading">
       <h2 id="registered-heading">Modelos disponibles: {{ data.total }}</h2>
+      <p *ngIf="data.release_id">
+        Publicación {{ data.release_id | slice: 0 : 12 }}
+        · <a routerLink="/research-analytics/lineage" [queryParams]="{ release: data.release_id }">Ver procedencia</a>
+      </p>
       <p *ngIf="!data.items.length" role="status">No hay modelos registrados en esta página.</p>
       <ul class="plain-list">
         <li *ngFor="let item of data.items">

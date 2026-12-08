@@ -32,7 +32,8 @@ export class CorpusPageComponent implements OnInit, OnDestroy {
   author = '';
   descriptor = '';
   query: CorpusQuery = { limit: 20, offset: 0 };
-  private readonly requests = new Subject<CorpusQuery>();
+  release?: string;
+  private readonly requests = new Subject<{ query: CorpusQuery; release?: string }>();
   private readonly selections = new Subject<string | null>();
   private readonly destroyed = new Subject<void>();
 
@@ -66,13 +67,20 @@ export class CorpusPageComponent implements OnInit, OnDestroy {
           this.summary = null;
           this.descriptors = null;
           this.clearDetail();
+          this.lookups.author.next('');
+          this.lookups.descriptor.next('');
         }),
-        switchMap((query) =>
-          forkJoin({
-            summary: this.service.summary(),
-            page: this.service.articles(query),
-            descriptors: this.service.descriptors(),
-          }).pipe(
+        switchMap(({ query, release }) =>
+          this.service.summary(release).pipe(
+            switchMap((summary) => {
+              const pinned = release ?? summary.release_id;
+              return forkJoin({
+                summary: of(summary),
+                release: of(pinned),
+                page: this.service.articles(query, pinned),
+                descriptors: this.service.descriptors(pinned),
+              });
+            }),
             catchError((error: HttpErrorResponse) => {
               this.accessStatus = error.status;
               this.error = this.message(error);
@@ -87,6 +95,8 @@ export class CorpusPageComponent implements OnInit, OnDestroy {
           this.state = 'error';
           return;
         }
+        const pin = !this.release && !!result.release;
+        this.release = result.release;
         this.summary = result.summary;
         this.page = result.page;
         this.descriptors = result.descriptors;
@@ -98,14 +108,17 @@ export class CorpusPageComponent implements OnInit, OnDestroy {
           };
           this.sync(true);
           this.reload();
-        } else if (this.selectedId) this.showDetail(this.selectedId);
+        } else {
+          if (pin) this.sync(true);
+          if (this.selectedId) this.showDetail(this.selectedId);
+        }
       });
     this.selections
       .pipe(
         switchMap((id) =>
           id === null
             ? of(null)
-            : this.service.article(id).pipe(
+            : this.service.article(id, this.release).pipe(
                 catchError(() => {
                   this.detailError = 'No se pudo consultar el documento. Vuelve a intentarlo.';
                   this.detailState = 'error';
@@ -127,7 +140,7 @@ export class CorpusPageComponent implements OnInit, OnDestroy {
             this.lookupMessage[kind] = '';
             if (value.trim().length < 2) return of([]);
             return timer(220).pipe(
-              switchMap(() => this.service.suggestions(kind, value.trim())),
+              switchMap(() => this.service.suggestions(kind, value.trim(), this.release)),
               catchError(() => {
                 this.lookupMessage[kind] =
                   'Sugerencias no disponibles. Puedes introducir el valor exacto.';
@@ -142,6 +155,7 @@ export class CorpusPageComponent implements OnInit, OnDestroy {
         });
     }
     this.location.listen((p) => {
+      this.release = p.get('release') || undefined;
       this.year = p.get('year') || '';
       this.abstract = p.get('summary') || 'all';
       this.author = p.get('author') || '';
@@ -176,6 +190,10 @@ export class CorpusPageComponent implements OnInit, OnDestroy {
   message(error: HttpErrorResponse): string {
     if (error.status === 503)
       return 'El servicio analítico no está disponible o no tiene una instantánea configurada.';
+    if (error.status === 404)
+      return 'Esta publicación del corpus no está disponible. Puedes abrir la publicación actual.';
+    if (error.status === 409)
+      return 'No se pudo verificar el corpus de esta publicación. Consulta otra versión o solicita revisión.';
     if (error.status === 401) return 'Inicia sesión en Centinela para consultar los documentos.';
     if (error.status === 403)
       return 'Tu sesión carece de permiso de lectura. Solicita acceso al responsable del módulo.';
@@ -216,6 +234,7 @@ export class CorpusPageComponent implements OnInit, OnDestroy {
     const q = this.query;
     this.location.write(
       {
+        release: this.release,
         year: q.year,
         summary: q.has_abstract === undefined ? null : q.has_abstract ? 'present' : 'missing',
         author: q.author,
@@ -240,7 +259,15 @@ export class CorpusPageComponent implements OnInit, OnDestroy {
   }
 
   reload(): void {
-    this.requests.next({ ...this.query });
+    this.requests.next({ query: { ...this.query }, release: this.release });
+  }
+
+  openCurrent(): void {
+    this.release = undefined;
+    this.selectedId = '';
+    this.query = { ...this.query, offset: 0 };
+    this.sync();
+    this.reload();
   }
 
   select(identifier: string, trigger?: HTMLElement): void {

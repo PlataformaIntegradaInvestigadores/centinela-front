@@ -141,7 +141,7 @@ describe('StudyPageComponent', () => {
           candidate_id: 'nmf_demo',
           model_id: 'm1',
           topics: 2,
-          npmi: 0.342,
+          npmi: 0.342, common_npmi: 0.317,
           diversity: 0.8,
           coverage: 0.95,
           documents: 80,
@@ -157,6 +157,7 @@ describe('StudyPageComponent', () => {
       'nmf_demo',
       '2',
       '80',
+      '0.317',
       '0.342',
       '80.0%',
       '95.0%',
@@ -166,7 +167,7 @@ describe('StudyPageComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.state).toBe('ready');
     expect(fixture.nativeElement.textContent).toContain('Ridge no supera la referencia');
-    expect(fixture.nativeElement.textContent).toContain('No es SHAP');
+    expect(fixture.nativeElement.textContent).toContain('log(1 + conteo)');
     expect(fixture.nativeElement.textContent).toContain('Tema en diagnóstico');
     expect(fixture.nativeElement.textContent).toContain('Validación 2018');
     expect(fixture.nativeElement.querySelector('svg polyline').getAttribute('points')).toContain(
