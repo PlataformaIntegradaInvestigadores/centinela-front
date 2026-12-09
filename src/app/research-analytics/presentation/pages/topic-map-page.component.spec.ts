@@ -365,10 +365,12 @@ describe('TopicMapPageComponent', () => {
   it('shortens captions and resizes the graph on narrow screens', () => {
     const node = { topic_id: 'topic-0', count: 3, share: 1, terms: ['a-very-long-topic-term'] };
     expect(page.nodeCaption(node)).toBe('a-very-long-topic-t…');
-    page.width = 300;
+    page.width = 420;
     expect(page.height).toBe(370);
     expect(page.nodeCaption(node)).toBe('a-very-long…');
     expect(page.nodeCaption({ ...node, terms: [] })).toBe('topic-0');
+    page.width = 300;
+    expect(page.compactGraph).toBeTrue();
     expect(page.height).toBe(370);
     page.width = 720;
     expect(page.height).toBe(460);
@@ -424,9 +426,23 @@ describe('TopicMapPageComponent with router state', () => {
   const params = (values: Record<string, string>) => convertToParamMap(values);
 
   it('restores filters, topic and offset from the URL and writes them back', () => {
-    const service = jasmine.createSpyObj<TopicMapService>('TopicMapService', ['map', 'documents']);
+    const service = jasmine.createSpyObj<TopicMapService>('TopicMapService', [
+      'map',
+      'terms',
+      'documents',
+    ]);
     service.map.and.returnValue(of(map));
+    service.terms.and.returnValue(
+      of({
+        release_id: 'release',
+        model_id: 'model',
+        topic_id: 'topic-0',
+        denominator: 3,
+        items: [],
+      }),
+    );
     service.documents.and.returnValue(of({ total: 50, items: [] }));
+    // Only the full article list pages in steps of 20, so the offset is restored with order=all.
     const query = new BehaviorSubject(
       params({
         start: '2019',
@@ -434,6 +450,7 @@ describe('TopicMapPageComponent with router state', () => {
         threshold: '0.4',
         release: 'r1',
         topic: 'topic-0',
+        order: 'all',
         offset: '20',
       }),
     );
@@ -448,11 +465,12 @@ describe('TopicMapPageComponent with router state', () => {
     expect(service.map).toHaveBeenCalledWith('2019', '2021', 0.4, 'r1');
     expect(page.selected).toBe('topic-0');
     expect(page.offset).toBe(20);
-    expect(service.documents).toHaveBeenCalledWith(map, 'topic-0', '2019', '2021', 20);
+    expect(service.terms).toHaveBeenCalledWith(map, 'topic-0', '2019', '2021');
+    expect(service.documents).toHaveBeenCalledWith(map, 'topic-0', '2019', '2021', 20, '', true);
     expect(router.navigate).toHaveBeenCalled();
     const written = router.navigate.calls.mostRecent().args[1]?.queryParams;
     expect(written).toEqual(
-      jasmine.objectContaining({ topic: 'topic-0', threshold: '0.4', offset: '20' }),
+      jasmine.objectContaining({ topic: 'topic-0', threshold: '0.4', order: 'all', offset: '20' }),
     );
     query.next(params({ topic: 'other', offset: 'x' }));
     expect(page.threshold).toBe(0.2);
