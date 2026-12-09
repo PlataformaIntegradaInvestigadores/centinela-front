@@ -4,7 +4,10 @@ export interface AuthorComparator {
 }
 export interface ArticleComparator {
   total_centinela: number;
-  total_scopus: number;
+  /** null when Scopus could not be queried (no API key, request error). */
+  total_scopus: number | null;
+  /** Why total_scopus is null, e.g. "missing_api_key"; null when it is set. */
+  scopus_unavailable?: string | null;
 }
 
 export interface ModelCorpusObserver {
