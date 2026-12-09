@@ -70,7 +70,7 @@
         </p>
         <p class="hint">
           {{ m.nodes.length }} temas del modelo · {{ m.denominator | number }} artículos preparados
-          <ng-container *ngIf="m.start_year != null || m.end_year != null">
+          <ng-container *ngIf="(m.start_year ?? null) !== null || (m.end_year ?? null) !== null">
             (intervalo aplicado: {{ m.start_year ?? 'primer año' }}–{{ m.end_year ?? 'último año' }})
           </ng-container>.
           <ng-container *ngIf="m.unassigned">{{ m.unassigned | number }} sin tema asignado.</ng-container>
