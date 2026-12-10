@@ -143,6 +143,10 @@ export class MainContentComponent implements OnInit {
     this.authorPercentage = Number(((authors_no_updated / total_authors) * HUNDRED).toFixed(2));
   }
 
+  get scopusUnavailable(): boolean {
+    return !!this.articleComparator && this.articleComparator.total_scopus === null;
+  }
+
   calculateArticlePercentage() {
     const HUNDRED = 100;
 
@@ -153,7 +157,7 @@ export class MainContentComponent implements OnInit {
 
     const { total_centinela, total_scopus } = this.articleComparator;
 
-    if (total_scopus === 0) {
+    if (total_scopus === null || total_scopus === 0) {
       this.articlePercentage = 0;
       return;
     }

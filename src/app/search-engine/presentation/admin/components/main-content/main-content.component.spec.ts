@@ -31,7 +31,9 @@ describe('MainContentComponent', () => {
     dashboardAdminServiceSpy.getArticlesComparator.and.returnValue(
       of({ total_centinela: 0, total_scopus: 0 }),
     );
-    dashboardAdminServiceSpy.getmodelCorpusObserver.and.returnValue(of({ model: true, corpus: true }));
+    dashboardAdminServiceSpy.getmodelCorpusObserver.and.returnValue(
+      of({ model: true, corpus: true }),
+    );
     dashboardAdminServiceSpy.getNoSqlDbYears.and.returnValue(of([]));
     dashboardAdminServiceSpy.getNoSqlDbCounts.and.returnValue(
       of({ author: 0, article: 0, affiliation: 0, topic: 0 }),
@@ -171,6 +173,24 @@ describe('MainContentComponent', () => {
       component.calculateArticlePercentage();
       expect(component.articlePercentage).toBe(0);
     });
+
+    it('is 0 and flags Scopus as unavailable when total_scopus is null', () => {
+      component.articleComparator = {
+        total_centinela: 5,
+        total_scopus: null,
+        scopus_unavailable: 'missing_api_key',
+      };
+      component.calculateArticlePercentage();
+      expect(component.articlePercentage).toBe(0);
+      expect(component.scopusUnavailable).toBeTrue();
+    });
+
+    it('computes the percentage when Scopus answers', () => {
+      component.articleComparator = { total_centinela: 25, total_scopus: 100 };
+      component.calculateArticlePercentage();
+      expect(component.articlePercentage).toBe(25);
+      expect(component.scopusUnavailable).toBeFalse();
+    });
   });
 
   describe('getModelCorpusObserver', () => {
@@ -301,7 +321,9 @@ describe('MainContentComponent', () => {
 
   describe('updateAuthors', () => {
     it('sets the status on success', () => {
-      updateCentinelaSpy.updateAuthorsCentinela.and.returnValue(of({ success: true, message: 'ok' }));
+      updateCentinelaSpy.updateAuthorsCentinela.and.returnValue(
+        of({ success: true, message: 'ok' }),
+      );
       component.updateAuthors();
       expect(component.updateAuthorStatus?.message).toBe('ok');
       expect(component.loadingAuthors).toBeFalse();
@@ -348,7 +370,9 @@ describe('MainContentComponent', () => {
 
   describe('updateArticlesCentinela', () => {
     it('sets the status on success', () => {
-      updateCentinelaSpy.searchArticlesCentinela.and.returnValue(of({ success: true, message: 'ok' }));
+      updateCentinelaSpy.searchArticlesCentinela.and.returnValue(
+        of({ success: true, message: 'ok' }),
+      );
       component.updateArticlesCentinela();
       expect(component.updateArticleStatus?.message).toBe('ok');
       expect(component.loadingArticles).toBeFalse();

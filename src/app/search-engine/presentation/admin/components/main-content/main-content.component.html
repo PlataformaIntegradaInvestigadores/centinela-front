@@ -125,8 +125,12 @@
           <mat-spinner [diameter]="40"></mat-spinner>
         </ng-container>
         <ng-container *ngIf="!loadingArticleComparator">
-          <div class="font-bold text-3xl text-gray-800">
+          <div *ngIf="!scopusUnavailable" class="font-bold text-3xl text-gray-800">
             {{ articleComparator?.total_scopus }}
+          </div>
+          <div *ngIf="scopusUnavailable" class="text-center">
+            <div class="font-bold text-xl text-gray-500">Not available</div>
+            <div class="text-xs text-gray-500">Scopus could not be queried</div>
           </div>
         </ng-container>
       </div>
@@ -151,7 +155,10 @@
           <mat-spinner [diameter]="40"></mat-spinner>
         </ng-container>
         <ng-container *ngIf="!loadingArticleComparator">
-          <div class="text-4xl font-bold text-indigo-500">{{ articlePercentage }}%</div>
+          <div *ngIf="!scopusUnavailable" class="text-4xl font-bold text-indigo-500">
+            {{ articlePercentage }}%
+          </div>
+          <div *ngIf="scopusUnavailable" class="text-4xl font-bold text-gray-400">&mdash;</div>
         </ng-container>
       </div>
       <div class="w-1/2 flex justify-center items-center h-20">
