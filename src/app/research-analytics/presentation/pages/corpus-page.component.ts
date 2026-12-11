@@ -230,10 +230,39 @@ export class CorpusPageComponent implements OnInit, OnDestroy {
     this.size = 20;
     this.applyFilters();
   }
+  get returnToMap() {
+    const params = this.route.snapshot.queryParamMap;
+    return params.get('mapTopic')
+      ? {
+          release: this.release,
+          topic: params.get('mapTopic'),
+          term: params.get('mapTerm'),
+          start: params.get('mapStart'),
+          end: params.get('mapEnd'),
+          threshold: params.get('mapThreshold'),
+          offset: params.get('mapOffset'),
+          order: params.get('mapOrder'),
+          terms: params.get('mapTerms'),
+        }
+      : null;
+  }
+
   private sync(replace = false): void {
     const q = this.query;
     this.location.write(
       {
+        ...Object.fromEntries(
+          [
+            'mapTopic',
+            'mapTerm',
+            'mapStart',
+            'mapEnd',
+            'mapThreshold',
+            'mapOffset',
+            'mapOrder',
+            'mapTerms',
+          ].map((key) => [key, this.route.snapshot.queryParamMap.get(key)]),
+        ),
         release: this.release,
         year: q.year,
         summary: q.has_abstract === undefined ? null : q.has_abstract ? 'present' : 'missing',

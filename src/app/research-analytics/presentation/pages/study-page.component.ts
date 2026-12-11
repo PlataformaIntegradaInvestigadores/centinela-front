@@ -10,7 +10,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { Subject, of } from 'rxjs';
 import { catchError, switchMap, takeUntil, tap } from 'rxjs/operators';
-import { AnnualPoint, ExplainedForecast, ResearchStudy } from '../../domain/entities/study';
+import {
+  AlternativeForecast,
+  AnnualPoint,
+  ExplainedForecast,
+  ResearchStudy,
+} from '../../domain/entities/study';
 import { integerParam, topicLabel, ViewState } from './view-state';
 import { StudyService } from '../../domain/services/study.service';
 
@@ -24,6 +29,7 @@ export class StudyPageComponent implements OnInit, OnDestroy {
   state: 'loading' | 'ready' | 'error' | 'unauthorized' | 'forbidden' | 'unavailable' = 'loading';
   topic = '';
   explanationYear = 0;
+  method: 'ridge' | AlternativeForecast = 'ridge';
   fromYear: number | null = null;
   toYear: number | null = null;
   rangeError = '';
@@ -114,6 +120,8 @@ export class StudyPageComponent implements OnInit, OnDestroy {
     this.rangeError = '';
     this.clearYear();
     if (this.fromYear !== null || this.toYear !== null) this.applyRange(false);
+    const method = p.get('method');
+    this.method = method === 'mean3' || method === 'drift3' ? method : 'ridge';
     this.explanationYear =
       this.explanationOptions.find((x) => x.year === Number(p.get('explain')))?.year ||
       this.forecast?.year ||
@@ -127,6 +135,7 @@ export class StudyPageComponent implements OnInit, OnDestroy {
         view: this.panel === 'series' ? null : this.panel,
         from: this.visibleRange?.from,
         to: this.visibleRange?.to,
+        method: this.method === 'ridge' ? null : this.method,
         explain: this.panel === 'explanation' ? this.explanationYear : null,
         similarity: this.params?.get('similarity'),
         ...this.mapDetailParams,
@@ -148,7 +157,7 @@ export class StudyPageComponent implements OnInit, OnDestroy {
   }
   applyRange(write = true): void {
     const from = this.fromYear ?? this.data?.protocol.start_year;
-    const to = this.toYear ?? this.data?.protocol.test_end;
+    const to = this.toYear ?? this.forecast?.year ?? this.data?.protocol.test_end;
     if (
       from === undefined ||
       to === undefined ||
@@ -186,12 +195,60 @@ export class StudyPageComponent implements OnInit, OnDestroy {
       ? this.points[this.points.length - 1].count - this.points[0].count
       : null;
   }
+  get filterYears(): number[] {
+    const years = (this.data?.series[this.topic] || []).map((point) => point.year);
+    return years;
+  }
+
+  get forecastAlternatives() {
+    const predictions = this.data?.forecast_comparison?.alternative_projections?.[this.topic];
+    if (!predictions) return [];
+    return [
+      { id: 'mean3' as const, label: 'Media de tres años', value: predictions.mean3 },
+      { id: 'drift3' as const, label: 'Deriva de tres años', value: predictions.drift3 },
+    ];
+  }
+
+  get validationLeader(): string | undefined {
+    const study = this.data;
+    const metrics = study?.forecast_comparison?.validation.alternative_metrics;
+    if (!study || !metrics) return undefined;
+    const options = [
+      { label: 'Ridge', mae: study.prediction.validation.ridge.mae },
+      ...this.forecastAlternatives.map((method) => ({
+        label: method.label,
+        mae: metrics[method.id].mae,
+      })),
+    ];
+    return options.sort((first, second) => first.mae - second.mae)[0].label;
+  }
+
+  get alternativeExplanation() {
+    return this.data?.forecast_comparison?.alternative_explanations?.[this.topic]?.[
+      this.explanationYear
+    ];
+  }
+
+  get alternativeEstimate(): number | undefined {
+    return this.method === 'ridge'
+      ? undefined
+      : this.alternativeExplanation?.estimates[this.method];
+  }
+
+  explainProjection(method: 'ridge' | AlternativeForecast): void {
+    this.method = method;
+    this.explanationYear = this.forecast?.year || 0;
+    this.openPanel('explanation');
+  }
+
   get forecast(): ExplainedForecast | undefined {
     return this.data?.prediction.forecasts.find((p) => p.topic_id === this.topic);
   }
   get visibleForecast(): ExplainedForecast | undefined {
     const forecast = this.forecast;
-    return this.points[this.points.length - 1]?.year === forecast?.observed_through
+    return forecast &&
+      (!this.visibleRange || this.visibleRange.to >= forecast.year) &&
+      this.points[this.points.length - 1]?.year === forecast.observed_through
       ? forecast
       : undefined;
   }

@@ -12,28 +12,33 @@
   <section class="panel map-filters">
     <form class="filters" (ngSubmit)="reload()" novalidate aria-label="Filtrar el mapa">
       <label
-        >Desde el año<input
-          type="number"
-          name="start"
-          [(ngModel)]="start"
-          min="1900"
-          max="2100" /></label
+        >Desde el año<select name="start" [(ngModel)]="start">
+          <option value="">Sin límite</option>
+          <option *ngFor="let year of data?.available_years || []" [value]="year">
+            {{ year }}
+          </option>
+        </select></label
       ><label
-        >Hasta el año<input
-          type="number"
-          name="end"
-          [(ngModel)]="end"
-          min="1900"
-          max="2100" /></label
+        >Hasta el año<select name="end" [(ngModel)]="end">
+          <option value="">Sin límite</option>
+          <option
+            *ngFor="let year of data?.available_years || []"
+            [value]="year"
+            [disabled]="!!start && year < +start"
+          >
+            {{ year }}
+          </option>
+        </select></label
       ><label
         >Similitud mínima<input
           aria-describedby="threshold-help"
-          type="number"
+          type="range"
           name="threshold"
           [(ngModel)]="threshold"
           min="0"
           max="1"
-          step="0.05" /></label
+          step="0.01"
+        /><span>{{ threshold | number: '1.2-2' }}</span></label
       ><button type="submit">Aplicar filtros</button
       ><button type="button" class="secondary" (click)="reset()">Restablecer</button>
     </form>
@@ -83,6 +88,7 @@
             [attr.viewBox]="'0 0 ' + width + ' ' + height"
             role="group"
             aria-label="Mapa de temas; también disponibles en la lista de selección"
+            (click)="$event.target === $event.currentTarget && clearTopic()"
           >
             <g *ngFor="let e of m.edges">
               <line
@@ -180,111 +186,13 @@
                 }})
               </p>
             </div>
-            <button
-              type="button"
-              class="secondary"
-              (click)="toggleTerms()"
-              [attr.aria-expanded]="expanded"
-              aria-controls="map-term-branches"
-            >
-              {{ expanded ? 'Plegar términos' : 'Expandir términos' }}
-            </button>
-          </div>
-          <div id="map-term-branches" [hidden]="!expanded">
-            <p *ngIf="termState === 'loading'" role="status">Consultando los términos del tema…</p>
-            <p *ngIf="!terms && termState && termState !== 'loading'">
-              Consulta el detalle del tema para revisar la disponibilidad de sus términos.
-            </p>
-            <ng-container *ngIf="terms as ranking">
-              <p class="hint">
-                Círculo: tema. Rectángulo: término. Línea punteada: pertenencia al vocabulario del
-                tema.
-              </p>
-              <div *ngIf="ranking.items.length; else noTerms" class="term-tree">
-                <span class="term-tree-root" aria-hidden="true"></span>
-                <ul class="term-tree-branches" aria-label="Términos más presentes en el tema">
-                  <li *ngFor="let item of ranking.items | slice: 0 : 5">
-                    <button
-                      type="button"
-                      class="secondary"
-                      [attr.aria-pressed]="item.term === term"
-                      (click)="selectTerm(item.term, true)"
-                    >
-                      <span>{{ termLabel(item.term) }}</span>
-                      <strong>{{ item.share | percent: '1.1-1' }}</strong>
-                    </button>
-                  </li>
-                </ul>
-              </div>
-              <ng-template #noTerms
-                ><p>Esta publicación no identifica términos para el tema.</p></ng-template
-              >
-              <a href="#topic-evidence" (click)="$event.preventDefault(); focusEvidence()"
-                >Ver términos y artículos</a
-              >
-            </ng-container>
           </div>
         </div>
         <p class="hint">
           {{ m.denominator | number }} documentos preparados en el intervalo ·
           {{ m.unassigned | number }} sin tema asignado.
         </p>
-        <details>
-          <summary>Comparar relaciones ({{ m.edges.length }})</summary>
-          <p class="hint">
-            Similitud de vocabulario de 0 a 1. Se muestran los enlaces que alcanzan
-            {{ appliedThreshold | number: '1.0-2' }}.
-          </p>
-          <p *ngIf="activeEdge as edge" class="edge-summary" role="status">
-            {{ nodeName(edge.source) }} y {{ nodeName(edge.target) }} ·
-            {{ edge.weight | number: '1.2-2' }} de 1.
-            <button type="button" class="secondary" (click)="select(edge.target, true)">
-              Explorar {{ nodeName(edge.target) }}
-            </button>
-          </p>
-          <p *ngIf="!m.edges.length">Ningún enlace alcanza el umbral aplicado.</p>
-          <div
-            class="table-scroll"
-            *ngIf="m.edges.length"
-            tabindex="0"
-            role="region"
-            aria-label="Pesos de los enlaces"
-          >
-            <table>
-              <thead>
-                <tr>
-                  <th>Primer tema</th>
-                  <th>Segundo tema</th>
-                  <th>Similitud</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr *ngFor="let e of m.edges">
-                  <th scope="row">{{ nodeName(e.source) }}</th>
-                  <td>{{ nodeName(e.target) }}</td>
-                  <td>
-                    <button
-                      type="button"
-                      class="secondary"
-                      [attr.aria-pressed]="activeEdge === e"
-                      [attr.aria-label]="
-                        'Ver enlace de ' +
-                        nodeName(e.source) +
-                        ' con ' +
-                        nodeName(e.target) +
-                        ', ' +
-                        (e.weight | number: '1.2-2')
-                      "
-                      (click)="selectEdge(e)"
-                    >
-                      {{ e.weight | number: '1.2-2' }}
-                    </button>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </details>
+
         <details>
           <summary>Versión y método</summary>
           <p>
@@ -300,16 +208,27 @@
         </details>
       </section>
       <aside class="panel map-picker">
-        <h2>Explorar un tema</h2>
+        <h2>Buscar en el vocabulario</h2>
         <p *ngIf="compactGraph" class="hint">Los números corresponden a los círculos del mapa.</p>
         <label
-          >Buscar por término<input
+          >Tema o término<input
             type="search"
             #topicSearch
             name="topicSearch"
+            maxlength="80"
             [(ngModel)]="search"
             autocomplete="off"
         /></label>
+        <div *ngIf="suggestions.length" aria-label="Sugerencias de búsqueda">
+          <button
+            type="button"
+            class="secondary"
+            *ngFor="let option of suggestions"
+            (click)="search = option"
+          >
+            {{ option }}
+          </button>
+        </div>
         <p *ngIf="!visibleNodes.length" role="status">Ningún tema coincide con la búsqueda.</p>
         <button
           *ngIf="selected"
@@ -319,7 +238,7 @@
         >
           Volver al mapa general
         </button>
-        <ol class="topic-list">
+        <ol *ngIf="search.trim() || compactGraph" class="topic-list">
           <li *ngFor="let n of visibleNodes">
             <button
               type="button"
@@ -328,7 +247,10 @@
             >
               <span
                 ><span *ngIf="compactGraph" class="topic-index">{{ nodeNumber(n) }}</span
-                >{{ label(n, 2) }}</span
+                >{{ label(n, 2)
+                }}<small *ngIf="matchingVocabulary(n) as match"
+                  ><br />Coincidencia: {{ match }}</small
+                ></span
               ><strong>{{ n.count | number }}</strong>
             </button>
           </li>
@@ -380,11 +302,29 @@
               Reintentar términos
             </button>
           </div>
-          <ng-container *ngIf="terms as ranking">
+          <ng-container *ngIf="terms">
             <p class="hint">Selecciona un término para ver los artículos que lo contienen.</p>
-            <p *ngIf="!ranking.items.length">No hay términos para este tema.</p>
+            <p *ngIf="!displayedTerms.length">
+              No hay términos en esta vista. Puedes ampliar el vocabulario o cambiar el intervalo.
+            </p>
+            <p class="hint">
+              Mostrando {{ displayedTerms.length }} de {{ visibleVocabulary.length }} términos.
+              {{
+                expanded
+                  ? 'Vocabulario con presencia en el intervalo.'
+                  : 'Vista inicial con presencia de al menos el 5 %.'
+              }}
+            </p>
+            <button
+              type="button"
+              class="secondary"
+              (click)="toggleTerms()"
+              [attr.aria-expanded]="expanded"
+            >
+              {{ expanded ? 'Ver términos frecuentes' : 'Ver todo el vocabulario disponible' }}
+            </button>
             <ul class="term-ranking">
-              <li *ngFor="let item of ranking.items">
+              <li *ngFor="let item of displayedTerms">
                 <button
                   type="button"
                   [attr.aria-pressed]="term === item.term"
@@ -402,19 +342,14 @@
                 </button>
               </li>
             </ul>
-            <details *ngIf="ranking.items.length">
-              <summary>Consultar pesos del modelo NMF</summary>
-              <p class="hint">
-                El peso mide el aporte del término al tema en el modelo. La presencia documental se
-                calcula por separado.
-              </p>
-              <dl class="term-weights">
-                <div *ngFor="let item of ranking.items">
-                  <dt>{{ termLabel(item.term) }}</dt>
-                  <dd>{{ item.nmf_weight | number: '1.3-4' }}</dd>
-                </div>
-              </dl>
-            </details>
+            <button
+              type="button"
+              class="secondary"
+              *ngIf="displayedTerms.length < visibleVocabulary.length"
+              (click)="termLimit = termLimit + 10"
+            >
+              Ver 10 términos más
+            </button>
           </ng-container>
         </section>
         <section aria-labelledby="map-documents" [attr.aria-busy]="documentState === 'loading'">
@@ -473,7 +408,12 @@
                         Esta consulta no incluye un fragmento del resumen.
                       </p>
                       <p class="hint">
-                        Identificador <code>{{ article.article_id }}</code>
+                        <a
+                          routerLink="/research-analytics/documents"
+                          [queryParams]="documentLink(article.article_id)"
+                        >
+                          Abrir ficha de {{ article.title }}
+                        </a>
                       </p>
                     </div>
                   </details>
@@ -512,6 +452,68 @@
           </ng-container>
         </section>
       </div>
+    </section>
+    <section class="panel" aria-label="Comparar relaciones">
+      <details>
+        <summary>
+          {{ selectedNode ? 'Relaciones del tema' : 'Relaciones del mapa' }} ({{
+            visibleEdges.length
+          }})
+        </summary>
+        <p class="hint">
+          Similitud de vocabulario de 0 a 1. Se muestran los enlaces que alcanzan
+          {{ appliedThreshold | number: '1.0-2' }}.
+        </p>
+        <p *ngIf="activeEdge as edge" class="edge-summary" role="status">
+          {{ nodeName(edge.source) }} y {{ nodeName(edge.target) }} ·
+          {{ edge.weight | number: '1.2-2' }} de 1.
+          <button type="button" class="secondary" (click)="select(edge.target, true)">
+            Explorar {{ nodeName(edge.target) }}
+          </button>
+        </p>
+        <p *ngIf="!visibleEdges.length">Ningún enlace alcanza el umbral aplicado.</p>
+        <div
+          class="table-scroll"
+          *ngIf="visibleEdges.length"
+          tabindex="0"
+          role="region"
+          aria-label="Pesos de los enlaces"
+        >
+          <table>
+            <thead>
+              <tr>
+                <th>Primer tema</th>
+                <th>Segundo tema</th>
+                <th>Similitud</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let e of visibleEdges">
+                <th scope="row">{{ nodeName(e.source) }}</th>
+                <td>{{ nodeName(e.target) }}</td>
+                <td>
+                  <button
+                    type="button"
+                    class="secondary"
+                    [attr.aria-pressed]="activeEdge === e"
+                    [attr.aria-label]="
+                      'Ver enlace de ' +
+                      nodeName(e.source) +
+                      ' con ' +
+                      nodeName(e.target) +
+                      ', ' +
+                      (e.weight | number: '1.2-2')
+                    "
+                    (click)="selectEdge(e)"
+                  >
+                    {{ e.weight | number: '1.2-2' }}
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
     </section>
   </ng-container>
 </main>

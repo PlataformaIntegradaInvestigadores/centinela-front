@@ -29,9 +29,8 @@
         >Tema del estudio<select name="topic" [(ngModel)]="topic" (ngModelChange)="changeTopic()">
           <option *ngFor="let t of study.topics" [value]="t.topic_id">{{ label(t) }}</option>
         </select></label
-      ><a class="secondary" routerLink="/research-analytics/map" [queryParams]="mapQuery"
-        >Mapa y documentos de este tema</a
       >
+      <p class="hint">El tema seleccionado determina la serie y su pronóstico.</p>
     </div>
     <nav class="tabline" aria-label="Vistas del tema">
       <button
@@ -48,16 +47,31 @@
       <form class="filters" aria-label="Intervalo de años" (ngSubmit)="applyRange()" novalidate>
         <label
           >Desde el año
-          <input type="number" name="fromYear" aria-describedby="range-help" [(ngModel)]="fromYear"
-        /></label>
+          <select name="fromYear" aria-describedby="range-help" [(ngModel)]="fromYear">
+            <option [ngValue]="null">Sin límite</option>
+            <option *ngFor="let year of filterYears" [ngValue]="year">{{ year }}</option>
+          </select></label
+        >
         <label
           >Hasta el año
-          <input type="number" name="toYear" aria-describedby="range-help" [(ngModel)]="toYear"
-        /></label>
+          <select name="toYear" aria-describedby="range-help" [(ngModel)]="toYear">
+            <option [ngValue]="null">Sin límite</option>
+            <option
+              *ngFor="let year of filterYears"
+              [ngValue]="year"
+              [disabled]="fromYear !== null && year < fromYear"
+            >
+              {{ year }}
+            </option>
+          </select></label
+        >
         <button type="submit">Aplicar filtro</button>
         <button class="secondary" type="button" (click)="resetRange()">Restablecer</button>
       </form>
-      <p id="range-help" class="hint">Indica ambos límites o deja el intervalo completo.</p>
+      <p id="range-help" class="hint">
+        El intervalo cambia el tramo observado que ves. La comparación de pronósticos conserva el
+        corte y los datos de la publicación.
+      </p>
       <p *ngIf="rangeError" role="alert">{{ rangeError }}</p>
       <p *ngIf="!points.length" role="status">El tema no tiene años cubiertos en esta consulta.</p>
       <p *ngIf="observedChange !== null">
@@ -268,9 +282,82 @@
         </div>
       </details>
     </section>
+    <section
+      class="panel"
+      [hidden]="panel !== 'series'"
+      *ngIf="forecast as projection"
+      aria-labelledby="forecast-heading"
+    >
+      <h2 id="forecast-heading">Pronóstico para {{ projection.year }}</h2>
+      <p>
+        Estimación de artículos a un año. Datos observados hasta {{ projection.observed_through }}.
+        El error histórico corresponde a este tema en el diagnóstico retrospectivo
+        {{ study.protocol.validation_end + 1 }}–{{ study.protocol.test_end }}.
+      </p>
+      <p *ngIf="validationLeader as leader" class="hint">
+        Menor MAE en la validación de esta publicación entre los métodos de la tabla:
+        <strong>{{ leader }}</strong
+        >.
+      </p>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Pronósticos por método">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Método</th>
+              <th scope="col">Artículos estimados</th>
+              <th scope="col">MAE del tema</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">
+                <button type="button" class="secondary" (click)="explainProjection('ridge')">
+                  Explicar Ridge
+                </button>
+              </th>
+              <td>{{ projection.prediction | number: '1.0-1' }}</td>
+              <td>
+                {{
+                  (study.forecast_comparison?.diagnostic?.by_topic?.[topic]?.ridge?.mae
+                    | number: '1.0-1') ?? '—'
+                }}
+              </td>
+            </tr>
+            <tr *ngFor="let alternative of forecastAlternatives">
+              <th scope="row">
+                <button type="button" class="secondary" (click)="explainProjection(alternative.id)">
+                  Explicar {{ alternative.label }}
+                </button>
+              </th>
+              <td>{{ alternative.value | number: '1.0-1' }}</td>
+              <td>
+                {{
+                  (study.forecast_comparison?.diagnostic?.alternative_by_topic?.[topic]?.[
+                    alternative.id
+                  ]?.mae | number: '1.0-1') ?? '—'
+                }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="hint">
+        El gráfico muestra Ridge y la referencia de último valor. La comparación incluye dos reglas
+        adicionales calculadas con los mismos años.
+      </p>
+    </section>
     <div [hidden]="panel !== 'explanation'">
       <section class="panel" aria-labelledby="explanation-heading">
         <h2 id="explanation-heading">Explicación local del pronóstico</h2>
+        <label
+          >Método
+          <select name="forecastMethod" [(ngModel)]="method" (ngModelChange)="sync()">
+            <option value="ridge">Ridge</option>
+            <option *ngFor="let alternative of forecastAlternatives" [value]="alternative.id">
+              {{ alternative.label }}
+            </option>
+          </select>
+        </label>
         <label
           >Año explicado<select
             name="explanationYear"
@@ -289,7 +376,33 @@
             </option>
           </select></label
         >
-        <ng-container *ngIf="explained as p"
+        <section
+          *ngIf="method !== 'ridge' && alternativeExplanation as evidence"
+          aria-label="Cálculo del pronóstico seleccionado"
+        >
+          <p>
+            <strong
+              >{{ alternativeEstimate | number: '1.0-2' }} artículos estimados para
+              {{ explanationYear }}</strong
+            >.
+          </p>
+          <ul>
+            <li *ngFor="let input of evidence.counts">
+              {{ input.year }} · {{ input.count | number }} artículos observados
+            </li>
+          </ul>
+          <p *ngIf="method === 'mean3'">
+            La media es la suma de estos tres conteos dividida entre tres.
+          </p>
+          <p *ngIf="method === 'drift3'">
+            La deriva suma al último conteo la mitad de la diferencia entre el último y el primero.
+            La estimación tiene un mínimo de cero.
+          </p>
+        </section>
+        <p *ngIf="method !== 'ridge' && !alternativeExplanation" role="status">
+          Esta publicación no ofrece el cálculo para el año seleccionado.
+        </p>
+        <ng-container *ngIf="method === 'ridge' && explained as p"
           ><p>
             Ridge estimó {{ p.prediction | number: '1.2-2' }} artículos. Referencia de último valor:
             {{ p.baseline_last_value | number }}. Datos de entrada hasta {{ p.observed_through }}.
@@ -297,10 +410,10 @@
             {{ p.observed === null ? 'fuera del corte' : p.observed }}.
           </p>
           <p>
-            Cada barra mide cuánto cambia la estimación al usar el dato del tema en vez del
-            valor de referencia de entrenamiento. La unidad de la barra es log(1 + conteo).
-            Los términos del tema describen documentos. Las barras explican la estimación con sus
-            variables temporales.
+            Cada barra mide cuánto cambia la estimación al usar el dato del tema en vez del valor de
+            referencia de entrenamiento. La unidad de la barra es log(1 + conteo). Los términos del
+            tema describen documentos. Las barras explican la estimación con sus variables
+            temporales.
           </p>
           <div class="signed-bars" aria-label="Contribuciones en escala logarítmica">
             <div *ngFor="let feature of p.explanation.features; let i = index" class="signed-row">
@@ -366,7 +479,7 @@
           </details></ng-container
         >
       </section>
-      <section class="panel" aria-labelledby="global-heading">
+      <section *ngIf="method === 'ridge'" class="panel" aria-labelledby="global-heading">
         <h2 id="global-heading">Explicación global y comprobaciones</h2>
         <div class="global-bars" aria-label="Orden de importancia global">
           <div *ngFor="let f of globalFeatures" class="score-row">
@@ -624,8 +737,8 @@
         <section *ngIf="study.topic_comparison as comparison" aria-labelledby="candidate-heading">
           <h2 id="candidate-heading">Comparación de modelos temáticos</h2>
           <p>
-            La coherencia mide la coincidencia de los términos en documentos. «Coherencia común»
-            usa la misma representación textual para comparar modelos. La cobertura indica qué
+            La coherencia mide la coincidencia de los términos en documentos. «Coherencia común» usa
+            la misma representación textual para comparar modelos. La cobertura indica qué
             proporción de documentos recibió un tema.
           </p>
           <div
@@ -659,7 +772,13 @@
                   <th scope="row">{{ item.candidate_id }}</th>
                   <td>{{ item.topics }}</td>
                   <td>{{ item.documents | number }}</td>
-                  <td>{{ item.common_npmi === undefined ? 'Sin cálculo' : (item.common_npmi | number: '1.3-3') }}</td>
+                  <td>
+                    {{
+                      item.common_npmi === undefined
+                        ? 'Sin cálculo'
+                        : (item.common_npmi | number: '1.3-3')
+                    }}
+                  </td>
                   <td>{{ item.npmi | number: '1.3-3' }}</td>
                   <td>{{ item.diversity | percent: '1.1-1' }}</td>
                   <td>{{ item.coverage | percent: '1.1-1' }}</td>

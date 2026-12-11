@@ -34,6 +34,7 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
   allDocuments = false;
   expanded = false;
   search = '';
+  termLimit = 10;
   previewNode?: TopicNode;
   previewEdge?: TopicMap['edges'][number];
   activeEdge?: TopicMap['edges'][number];
@@ -136,6 +137,7 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
       .pipe(
         switchMap(() => {
           this.terms = null;
+          this.termLimit = 10;
           this.termState = '';
           if (!this.data || !this.selected) return of(null);
           this.termState = 'loading';
@@ -203,9 +205,9 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
         this.release = p.get('release') || undefined;
         this.restoreTopic = p.get('topic') || '';
         this.restoreTerm = (p.get('term') || '').slice(0, 80);
-        this.restoreAll = p.get('order') === 'all';
         this.restoreExpanded = p.get('terms') === 'open';
         const offset = integerParam(p.get('offset'), 0, 1000000) || 0;
+        this.restoreAll = p.get('order') === 'all' || (!p.has('order') && offset > 0);
         this.restoreOffset = this.restoreAll ? Math.floor(offset / 20) * 20 : 0;
         this.load();
       });
@@ -310,6 +312,7 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
   }
   toggleTerms() {
     this.expanded = !this.expanded;
+    this.termLimit = 10;
     this.sync();
   }
   selectTerm(term: string, jump = false) {
@@ -336,16 +339,98 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
   clearPreview() {
     this.previewNode = this.previewEdge = undefined;
   }
-  get visibleNodes(): TopicNode[] {
-    const query = this.search.trim().toLocaleLowerCase();
-    return (this.data?.nodes || []).filter(
-      (node) =>
-        !query ||
-        [this.label(node), ...node.terms.map(termLabel)].some((value) =>
-          value.toLocaleLowerCase().includes(query),
-        ),
+  get visibleEdges() {
+    return (this.data?.edges || []).filter(
+      (edge) => !this.selected || edge.source === this.selected || edge.target === this.selected,
     );
   }
+
+  get visibleVocabulary() {
+    const items = (this.terms?.items || []).filter((item) => item.article_count > 0);
+    return this.expanded
+      ? items
+      : items.filter((item) => item.share >= 0.05 || item.term === this.term);
+  }
+
+  get displayedTerms() {
+    return this.visibleVocabulary.slice(0, this.termLimit);
+  }
+
+  private normalizeSearch(text: string): string {
+    return text
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+  }
+
+  private vocabulary(node: TopicNode): string[] {
+    return [this.label(node), ...(node.search_terms || node.terms).map(termLabel)];
+  }
+
+  get suggestions(): string[] {
+    const query = this.normalizeSearch(this.search);
+    if (query.length < 2 || query.length > 80) return [];
+    const candidates = new Set((this.data?.nodes || []).flatMap((node) => this.vocabulary(node)));
+    return [...candidates]
+      .map((value) => {
+        const target = this.normalizeSearch(value);
+        const candidates = query.includes(' ') ? [target] : [target, ...target.split(/\s+/)];
+        const score = target.includes(query)
+          ? 0
+          : Math.min(...candidates.map((word) => this.editDistance(query, word)));
+        return { value, score };
+      })
+      .filter((item) => item.score <= (query.length >= 5 ? 2 : query.length >= 3 ? 1 : 0))
+      .sort((a, b) => a.score - b.score || a.value.localeCompare(b.value))
+      .slice(0, 8)
+      .map((item) => item.value);
+  }
+
+  private editDistance(query: string, value: string): number {
+    let row = Array.from({ length: query.length + 1 }, (_, index) => index);
+    for (const [index, character] of Array.from(value).entries()) {
+      const next = [index + 1];
+      for (let position = 1; position <= query.length; position++) {
+        next[position] = Math.min(
+          next[position - 1] + 1,
+          row[position] + 1,
+          row[position - 1] + Number(character !== query[position - 1]),
+        );
+      }
+      row = next;
+    }
+    return row[query.length];
+  }
+
+  matchingVocabulary(node: TopicNode): string | undefined {
+    const query = this.normalizeSearch(this.search);
+    return query
+      ? this.vocabulary(node).find((value) => this.normalizeSearch(value).includes(query))
+      : undefined;
+  }
+
+  get visibleNodes(): TopicNode[] {
+    return (this.data?.nodes || []).filter(
+      (node) => !this.search.trim() || this.matchingVocabulary(node),
+    );
+  }
+
+  documentLink(article: string) {
+    return {
+      article,
+      release: this.release,
+      mapTopic: this.selected,
+      mapTerm: this.term || null,
+      mapStart: this.appliedStart || null,
+      mapEnd: this.appliedEnd || null,
+      mapThreshold: this.appliedThreshold,
+      mapOffset: this.offset || null,
+      mapOrder: this.allDocuments ? 'all' : null,
+      mapTerms: this.expanded ? 'open' : null,
+    };
+  }
+
   get pageSize(): number {
     return this.allDocuments ? 20 : 5;
   }
@@ -371,13 +456,14 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
     return this.data?.nodes.find((n) => n.topic_id === this.selected);
   }
   get compactGraph(): boolean {
-    return this.width < 415;
+    return this.width < 415 || ((this.data?.nodes.length || 0) > 14 && this.width < 1000);
   }
   nodeNumber(node: TopicNode): number {
-    return (this.data?.nodes.indexOf(node) ?? -1) + 1;
+    return (this.data?.nodes.findIndex((item) => item.topic_id === node.topic_id) ?? -1) + 1;
   }
   nodeCaption(node: TopicNode): string {
-    if (this.compactGraph) return String(this.nodeNumber(node));
+    const number = this.nodeNumber(node);
+    if (this.compactGraph && number > 0) return String(number);
     const caption = this.label(node, 1);
     const limit = this.width < 450 ? 11 : 19;
     return caption.length > limit ? caption.slice(0, limit) + '…' : caption;

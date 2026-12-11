@@ -1,9 +1,14 @@
 <main aria-labelledby="documents-title">
   <div class="ra-title">
-    <h1 id="documents-title">Explorar documentos</h1>
+    <h1 id="documents-title">Documentos de la publicación</h1>
     <p>
-      Consulta artículos de la instantánea documental y abre sus títulos, resúmenes y descriptores
-      de origen.
+      Inspecciona los registros de la misma publicación analítica. Las fichas muestran títulos,
+      resúmenes, autores y descriptores del catálogo versionado.
+    </p>
+    <p *ngIf="returnToMap as mapQuery">
+      <a routerLink="/research-analytics/map" [queryParams]="mapQuery"
+        >Volver a la evidencia del tema</a
+      >
     </p>
     <p *ngIf="release" class="hint">
       Publicación <code [attr.title]="release">{{ release | slice: 0 : 12 }}</code>
@@ -48,16 +53,14 @@
       ><button class="secondary" type="button" (click)="reset()">Restablecer</button>
     </form>
     <p class="hint" id="author-hint">
-      Escribe al menos dos caracteres para buscar sugerencias. Los descriptores se filtran por su
-      valor exacto.
+      Selecciona una sugerencia para aplicar el valor exacto del catálogo. Para buscar, escribe al
+      menos dos caracteres.
     </p>
     <div *ngFor="let kind of ['author', 'descriptor']" aria-live="polite">
       <ng-container *ngIf="kind === 'author' || kind === 'descriptor'"
         ><p *ngIf="lookupMessage[kind]" role="status">{{ lookupMessage[kind] }}</p>
         <div class="suggestions" *ngIf="options[kind].length">
-          <strong>{{
-            kind === 'author' ? 'Autores encontrados' : 'Descriptores encontrados'
-          }}</strong
+          <strong>{{ kind === 'author' ? 'Autores sugeridos' : 'Descriptores sugeridos' }}</strong
           ><button
             type="button"
             class="secondary"

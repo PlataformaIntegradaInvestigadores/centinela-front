@@ -367,8 +367,8 @@ describe('TopicMapPageComponent', () => {
     expect(page.nodeCaption(node)).toBe('a-very-long-topic-t…');
     page.width = 420;
     expect(page.height).toBe(370);
-    expect(page.nodeCaption(node)).toBe('a-very-long…');
-    expect(page.nodeCaption({ ...node, terms: [] })).toBe('topic-0');
+    expect(page.nodeCaption(node)).toBe('1');
+    expect(page.nodeCaption({ ...node, terms: [] })).toBe('1');
     page.width = 300;
     expect(page.compactGraph).toBeTrue();
     expect(page.height).toBe(370);
