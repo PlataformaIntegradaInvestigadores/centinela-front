@@ -16,12 +16,14 @@ export class CorpusService {
 
   constructor(private readonly http: HttpClient) {}
 
-  summary(): Observable<CorpusSummary> {
-    return this.http.get<CorpusSummary>(`${this.base}/corpus/summary`);
+  summary(release?: string): Observable<CorpusSummary> {
+    return this.http.get<CorpusSummary>(`${this.base}/corpus/summary`, {
+      params: this.releaseParams(release),
+    });
   }
 
-  articles(query: CorpusQuery): Observable<ArticlePage> {
-    let params = new HttpParams().set('limit', query.limit).set('offset', query.offset);
+  articles(query: CorpusQuery, release?: string): Observable<ArticlePage> {
+    let params = this.releaseParams(release).set('limit', query.limit).set('offset', query.offset);
     for (const key of ['year', 'has_abstract', 'author', 'descriptor'] as const) {
       const value = query[key];
       if (value !== undefined && value !== '') {
@@ -31,21 +33,27 @@ export class CorpusService {
     return this.http.get<ArticlePage>(`${this.base}/corpus/articles`, { params });
   }
 
-  article(identifier: string): Observable<ArticleDetail> {
+  article(identifier: string, release?: string): Observable<ArticleDetail> {
     return this.http.get<ArticleDetail>(
       `${this.base}/corpus/articles/${encodeURIComponent(identifier)}`,
+      { params: this.releaseParams(release) },
     );
   }
 
-  suggestions(kind: 'author' | 'descriptor', q: string) {
+  suggestions(kind: 'author' | 'descriptor', q: string, release?: string) {
     return this.http.get<{ label: string; value: string }[]>(`${this.base}/corpus/filter-options`, {
-      params: { kind, q },
+      params: this.releaseParams(release).set('kind', kind).set('q', q),
     });
   }
 
-  descriptors(): Observable<DescriptorPage> {
+  descriptors(release?: string): Observable<DescriptorPage> {
     return this.http.get<DescriptorPage>(`${this.base}/corpus/descriptors`, {
-      params: { limit: 10, offset: 0 },
+      params: this.releaseParams(release).set('limit', 10).set('offset', 0),
     });
+  }
+
+  private releaseParams(release?: string): HttpParams {
+    const params = new HttpParams();
+    return release ? params.set('release_id', release) : params;
   }
 }

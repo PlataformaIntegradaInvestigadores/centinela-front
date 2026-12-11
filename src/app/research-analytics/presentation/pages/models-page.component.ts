@@ -18,6 +18,7 @@ export class ModelsPageComponent implements OnInit, OnDestroy {
   error = '';
   detailError = '';
   offset = 0;
+  release?: string;
   private readonly pages = new Subject<number>();
   private readonly selections = new Subject<string | null>();
   private readonly destroyed = new Subject<void>();
@@ -38,7 +39,7 @@ export class ModelsPageComponent implements OnInit, OnDestroy {
           this.selections.next(null);
         }),
         switchMap((offset) =>
-          this.service.list(offset).pipe(
+          (this.release ? this.service.list(offset, this.release) : this.service.list(offset)).pipe(
             catchError((e: HttpErrorResponse) => {
               this.error = this.message(e);
               return of(null);
@@ -50,6 +51,7 @@ export class ModelsPageComponent implements OnInit, OnDestroy {
       .subscribe((page) => {
         this.page = page;
         this.state = page ? 'ready' : 'error';
+        this.release = page?.release_id || this.release;
         if (page && this.selected) this.selections.next(this.selected);
       });
     this.selections
@@ -61,7 +63,7 @@ export class ModelsPageComponent implements OnInit, OnDestroy {
         }),
         switchMap((id) =>
           id
-            ? this.service.detail(id).pipe(
+            ? (this.release ? this.service.detail(id, this.release) : this.service.detail(id)).pipe(
                 catchError((e: HttpErrorResponse) => {
                   this.detailError = this.message(e);
                   return of(null);
@@ -78,6 +80,7 @@ export class ModelsPageComponent implements OnInit, OnDestroy {
     this.location.listen((p) => {
       this.offset = integerParam(p.get('offset'), 0, 1000000) || 0;
       this.selected = p.get('model') || '';
+      this.release = p.get('release') || undefined;
       this.pages.next(this.offset);
     });
   }
@@ -91,12 +94,12 @@ export class ModelsPageComponent implements OnInit, OnDestroy {
     if (next < 0 || next >= this.page.total) return;
     this.offset = next;
     this.selected = '';
-    this.location.write({ offset: next || null });
+    this.location.write({ offset: next || null, release: this.release });
     this.reload();
   }
   select(id: string | null): void {
     this.selected = id || '';
-    this.location.write({ offset: this.offset || null, model: id });
+    this.location.write({ offset: this.offset || null, model: id, release: this.release });
     this.selections.next(id);
   }
   ngOnDestroy(): void {
@@ -109,7 +112,7 @@ export class ModelsPageComponent implements OnInit, OnDestroy {
     if (error.status === 403) return 'Solicita permiso de lectura al responsable del módulo.';
     if (error.status === 409)
       return 'El modelo no superó la verificación de integridad. No se mostrará su contenido.';
-    if (error.status === 404) return 'El modelo solicitado no existe.';
+    if (error.status === 404) return 'El modelo o la publicación solicitada no existe.';
     if (error.status === 503)
       return 'El registro de modelos no está configurado o no está disponible.';
     return 'No se pudo consultar el registro. Reintenta la consulta.';

@@ -16,7 +16,8 @@ export class WorkspaceComponent {
   }
   readonly nav = [
     { path: '', title: 'Resumen', icon: 'chart-column', sections: [''] },
-    { path: 'study', title: 'Temas y tendencias', icon: 'chart-line', sections: ['study', 'map'] },
+    { path: 'study', title: 'Temas y tendencias', icon: 'chart-line', sections: ['study'] },
+    { path: 'map', title: 'Mapa temático', icon: 'diagram-project', sections: ['map'] },
     { path: 'documents', title: 'Documentos', icon: 'file-lines', sections: ['documents'] },
     {
       path: 'lineage',

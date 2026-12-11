@@ -53,6 +53,21 @@ describe('CorpusService: local analytical contracts', () => {
     request.flush({});
   });
 
+  it('pins all catalog requests to the same publication', () => {
+    const release = 'a'.repeat(64);
+    service.summary(release).subscribe();
+    service.articles({ limit: 20, offset: 20 }, release).subscribe();
+    service.article('001', release).subscribe();
+    service.suggestions('author', 'Ortega', release).subscribe();
+    service.descriptors(release).subscribe();
+
+    for (const route of ['summary', 'articles', 'articles/001', 'filter-options', 'descriptors']) {
+      const query = http.expectOne((r) => r.url === base + '/corpus/' + route);
+      expect(query.request.params.get('release_id')).toBe(release);
+      query.flush({});
+    }
+  });
+
   it('encodes document identifiers and propagates HTTP failure', () => {
     let status = 0;
     service.article('synthetic/id').subscribe({ error: (error) => (status = error.status) });

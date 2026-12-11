@@ -7,8 +7,8 @@
       ><a routerLink="/research-analytics/models">Registro de modelos</a>
     </nav>
     <p class="notice">
-      Preparación documental reproducible. Crear un conjunto no ejecuta entrenamiento ni constituye
-      por sí solo una partición temporal final.
+      Consulta qué artículos pueden analizarse y revisa las reglas de preparación. Puedes guardar un
+      conjunto de documentos para su revisión.
     </p>
   </header>
 
@@ -18,8 +18,8 @@
     aria-live="polite"
     [attr.aria-busy]="qualityState === 'loading'"
   >
-    <h2 id="quality-heading" class="text-xl font-bold">Diagnóstico de la instantánea completa</h2>
-    <p *ngIf="qualityState === 'loading'" role="status">Analizando calidad documental…</p>
+    <h2 id="quality-heading" class="text-xl font-bold">Qué sabemos de los artículos de origen</h2>
+    <p *ngIf="qualityState === 'loading'" role="status">Consultando la calidad de los datos…</p>
     <div *ngIf="qualityState === 'error'" role="alert">
       <p>{{ qualityError }}</p>
       <button type="button" (click)="reloadQuality()">Reintentar diagnóstico</button>
@@ -62,7 +62,7 @@
             </caption>
             <thead>
               <tr>
-                <th scope="col">Cantidad de tokens</th>
+                <th scope="col">Longitud en tokens</th>
                 <th scope="col">Artículos</th>
               </tr>
             </thead>

@@ -1,9 +1,17 @@
 <main aria-labelledby="documents-title">
   <div class="ra-title">
-    <h1 id="documents-title">Documentos de la producción científica</h1>
+    <h1 id="documents-title">Documentos de la publicación</h1>
     <p>
-      Consulta artículos de la instantánea documental y abre sus títulos, resúmenes y descriptores
-      de origen.
+      Inspecciona los registros de la misma publicación analítica. Las fichas muestran títulos,
+      resúmenes, autores y descriptores del catálogo versionado.
+    </p>
+    <p *ngIf="returnToMap as mapQuery">
+      <a routerLink="/research-analytics/map" [queryParams]="mapQuery"
+        >Volver a la evidencia del tema</a
+      >
+    </p>
+    <p *ngIf="release" class="hint">
+      Publicación <code [attr.title]="release">{{ release | slice: 0 : 12 }}</code>
     </p>
   </div>
   <section class="panel">
@@ -45,16 +53,14 @@
       ><button class="secondary" type="button" (click)="reset()">Restablecer</button>
     </form>
     <p class="hint" id="author-hint">
-      Escribe al menos dos caracteres para buscar sugerencias. Los descriptores se filtran por su
-      valor exacto.
+      Selecciona una sugerencia para aplicar el valor exacto del catálogo. Para buscar, escribe al
+      menos dos caracteres.
     </p>
     <div *ngFor="let kind of ['author', 'descriptor']" aria-live="polite">
       <ng-container *ngIf="kind === 'author' || kind === 'descriptor'"
         ><p *ngIf="lookupMessage[kind]" role="status">{{ lookupMessage[kind] }}</p>
         <div class="suggestions" *ngIf="options[kind].length">
-          <strong>{{
-            kind === 'author' ? 'Autores encontrados' : 'Descriptores encontrados'
-          }}</strong
+          <strong>{{ kind === 'author' ? 'Autores sugeridos' : 'Descriptores sugeridos' }}</strong
           ><button
             type="button"
             class="secondary"
@@ -75,11 +81,19 @@
     ><button *ngIf="accessStatus !== 401 && accessStatus !== 403" (click)="reload()">
       Reintentar
     </button>
+    <button
+      *ngIf="release && (accessStatus === 404 || accessStatus === 409)"
+      class="secondary"
+      type="button"
+      (click)="openCurrent()"
+    >
+      Abrir publicación actual
+    </button>
   </div>
   <div class="split" *ngIf="page as results">
     <section class="panel">
       <div class="section-head">
-        <h2 tabindex="-1" #resultsTitle>Artículos encontrados: {{ results.total | number }}</h2>
+        <h2 tabindex="-1" #resultsTitle>{{ results.total | number }} artículos encontrados</h2>
         <label
           >Por página<select name="size" [(ngModel)]="size" (ngModelChange)="applyFilters()">
             <option *ngFor="let n of [10, 20, 50]" [ngValue]="n">{{ n }}</option>
@@ -196,7 +210,9 @@
             </li>
           </ul>
         </details>
-        <a routerLink="/research-analytics/study">Explorar tendencias del estudio</a>
+        <a routerLink="/research-analytics/study" [queryParams]="{ release: release }"
+          >Explorar tendencias del estudio</a
+        >
       </section>
     </aside>
   </div>

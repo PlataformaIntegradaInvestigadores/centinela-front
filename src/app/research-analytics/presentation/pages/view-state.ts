@@ -45,8 +45,15 @@ export class ViewState {
   }
 }
 
-export function topicLabel(topic: { terms: string[]; topic_id: string }, size = 3): string {
-  return topic.terms.slice(0, size).join(' · ') || topic.topic_id;
+export function termLabel(term: string): string {
+  return term.replace(/_/g, ' ');
+}
+
+export function topicLabel(
+  topic: { terms: string[]; topic_id: string; label?: string },
+  size = 3,
+): string {
+  return topic.label || topic.terms.slice(0, size).map(termLabel).join(' · ') || topic.topic_id;
 }
 
 export function integerParam(raw: string | null, min: number, max: number): number | null {
