@@ -109,8 +109,6 @@ const ERROR_MESSAGES: Record<string, string> = {
   ASSESSMENT_NOT_FOUND: 'No existe una decisión registrada con ese identificador.',
   EXPLANATION_UNAVAILABLE:
     'El registro de decisiones no está disponible. La explicación no puede mostrarse ahora.',
-  CASE_LIST_UNAVAILABLE:
-    'El servicio todavía no publica el listado de expedientes. Abre un expediente por su ID.',
   NETWORK_ERROR: 'No hay conexión con el servicio de gobernanza.',
 };
 

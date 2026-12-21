@@ -10,7 +10,7 @@ Pantallas del panel de administración para resolver las salidas que `governance
 
 ## Pantallas
 
-**Bandeja.** Los filtros viven en la URL (`?tipo=rag&estado=expired`). En pantallas estrechas la tabla pasa a una lista con el plazo primero. Lista los expedientes por tipo (todos, Q&A, recomendador, RAG) y estado (pendientes por defecto, vencidos, aprobados, modificados, rechazados). Cada fila muestra el tipo, los motivos de retención en palabras, la política y versión, la fecha de recepción y el tiempo que queda; menos de dos horas se marca en ámbar. Permite abrir un expediente por su identificador, que es la vía disponible mientras el servicio no publique el listado.
+**Bandeja.** Los filtros viven en la URL (`?tipo=rag&estado=expired`). En pantallas estrechas la tabla pasa a una lista con el plazo primero. Lista los expedientes por tipo (todos, Q&A, recomendador, RAG) y estado (pendientes por defecto, vencidos, aprobados, modificados, rechazados). Cada fila muestra el tipo, los motivos de retención en palabras, la política y versión, la fecha de recepción y el tiempo que queda; menos de dos horas se marca en ámbar. También permite abrir un expediente por su identificador. Las páginas siguientes se piden con el cursor opaco del servicio.
 
 **Expediente.** Encabezado con estado, plazo, recepción y política; los códigos de razón con su explicación. El contenido depende del tipo:
 
@@ -30,18 +30,17 @@ Una resolución registrada se muestra con fecha, responsable (el rol administrad
 
 ## Contratos
 
-Detalle y resolución siguen `app/api/review_cases.py` de `governance-service` (`20c57e6`, PR #17). El listado aún no existe en el servicio y el módulo trabaja contra el contrato propuesto aquí:
+Detalle, resolución y listado siguen `app/api/review_cases.py` de `governance-service`: detalle y resolución desde `20c57e6` (PR #17) y el listado desde `af88dec` (PR #31, ADR 0011).
 
-### Listado de expedientes (propuesto)
+### Listado de expedientes
 
-ADR 0003 deja el listado fuera («there is no case list»). Propuesta para el servicio:
+Vigente en el servicio desde el ADR 0011 (antes era una propuesta de este módulo):
 
 ```
 GET /api/v1/review-cases/?status=pending&case_type=qa&limit=25&cursor=<opaco>
 X-Admin-Token: <token>
-Cache-Control: no-store
 
-200 {
+200 (Cache-Control: no-store) {
   "items": [
     {
       "case_id": "…",
@@ -57,7 +56,7 @@ Cache-Control: no-store
 }
 ```
 
-Sin contenido protegido (pares, listas, bloques ni justificaciones). `status` por defecto `pending`, orden por `expires_at` ascendente. Mientras la ruta no exista, el front interpreta un 404 o 405 sin código como «listado no disponible» y ofrece abrir por ID.
+Solo metadatos, sin contenido protegido (pares, listas, bloques ni justificaciones). `status` es `pending` por defecto y un pendiente con el plazo cumplido se lista como `expired`. El orden es por plazo y luego por ID. `limit` va de 1 a 100 (25 por defecto). Un `cursor` que no se puede decodificar, o un filtro o límite fuera de rango, responde 422 `INVALID_REQUEST`. El front ya no trata un 404 o 405 del listado como «listado no disponible»: cualquier error se muestra con su código y su `trace_id`.
 
 ### Sección `rag` del expediente
 
@@ -89,7 +88,7 @@ node tools/admin-review-stub/server.mjs          # http://127.0.0.1:8099
 npx ng serve --port 4300 --proxy-config tools/admin-review-stub/proxy.json
 ```
 
-En `http://localhost:4300/admin` cualquier usuario y clave inician la sesión de prueba. El doble no es el servicio: no persiste entre reinicios, no repite una resolución idéntica con 200 y no valida el token contra `search-service`. La integración con el servicio real queda pendiente de la ruta de listado y del despliegue en staging.
+En `http://localhost:4300/admin` cualquier usuario y clave inician la sesión de prueba. El doble no es el servicio: no persiste entre reinicios, no repite una resolución idéntica con 200 y no valida el token contra `search-service`. Su listado sigue el ADR 0011: filtros, límite, cursor opaco y 422 `INVALID_REQUEST`. La integración con el servicio real queda pendiente del despliegue en staging.
 
 ## Pruebas
 

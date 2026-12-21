@@ -1,6 +1,6 @@
 // Local test double for the admin review module. Synthetic data only; never point it at real data.
-// It follows governance-service review-cases (ADR 0003, D6, ADR 0007) plus the proposed case list
-// and RAG section described in docs/admin-review.md. Usage: node tools/admin-review-stub/server.mjs
+// It follows governance-service review-cases (ADR 0003, D6, ADR 0007), the case list (ADR 0011)
+// and the RAG section described in docs/admin-review.md. Usage: node tools/admin-review-stub/server.mjs
 import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 
@@ -189,6 +189,27 @@ function send(res, code, body) {
 
 const fail = (res, code, errorCode) => send(res, code, { code: errorCode, trace_id: randomUUID() });
 
+const STATUSES = new Set(['pending', 'expired', 'approve', 'modify', 'reject']);
+const CASE_TYPES = new Set(['qa', 'recommendation', 'rag']);
+const key = (c) => [c.expires_at, c.case_id];
+const compareKey = (a, b) => Date.parse(a[0]) - Date.parse(b[0]) || a[1].localeCompare(b[1]);
+const encodeCursor = (position) => Buffer.from(JSON.stringify(position)).toString('base64url');
+
+// Opaque cursor as in ADR 0011: null when absent, undefined when it does not decode to a position.
+function decodeCursor(cursor) {
+  if (cursor === null) return null;
+  try {
+    const position = JSON.parse(Buffer.from(cursor, 'base64url').toString());
+    const valid =
+      Array.isArray(position) &&
+      typeof position[1] === 'string' &&
+      !Number.isNaN(Date.parse(position[0]));
+    return valid ? position : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function readBody(req) {
   return new Promise((resolve) => {
     let data = '';
@@ -370,19 +391,35 @@ createServer(async (req, res) => {
   if (req.method === 'GET' && path === '/api/governance/review-cases/') {
     const wanted = url.searchParams.get('status') ?? 'pending';
     const type = url.searchParams.get('case_type');
-    const items = cases
+    const limit = Number(url.searchParams.get('limit') ?? 25);
+    const after = decodeCursor(url.searchParams.get('cursor'));
+    if (
+      !STATUSES.has(wanted) ||
+      (type !== null && !CASE_TYPES.has(type)) ||
+      !Number.isInteger(limit) ||
+      limit < 1 ||
+      limit > 100 ||
+      after === undefined
+    ) {
+      return fail(res, 422, 'INVALID_REQUEST');
+    }
+    const listed = cases
       .filter((c) => status(c) === wanted && (!type || caseType(c) === type))
-      .sort((a, b) => Date.parse(a.expires_at) - Date.parse(b.expires_at))
-      .map((c) => ({
-        case_id: c.case_id,
-        case_type: caseType(c),
-        created_at: c.created_at,
-        expires_at: c.expires_at,
-        status: status(c),
-        policy: c.policy,
-        reason_codes: c.reason_codes,
-      }));
-    return send(res, 200, { items, next_cursor: null });
+      .sort((a, b) => compareKey(key(a), key(b)))
+      .filter((c) => !after || compareKey(key(c), after) > 0);
+    const page = listed.slice(0, limit);
+    const items = page.map((c) => ({
+      case_id: c.case_id,
+      case_type: caseType(c),
+      created_at: c.created_at,
+      expires_at: c.expires_at,
+      status: status(c),
+      policy: c.policy,
+      reason_codes: c.reason_codes,
+    }));
+    const last = page.at(-1);
+    const nextCursor = listed.length > limit ? encodeCursor(key(last)) : null;
+    return send(res, 200, { items, next_cursor: nextCursor });
   }
   const match = path.match(/^\/api\/governance\/review-cases\/([^/]+)(\/resolution)?$/);
   const found = match && cases.find((c) => c.case_id === decodeURIComponent(match[1]));
