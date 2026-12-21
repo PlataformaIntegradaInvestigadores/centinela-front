@@ -10,6 +10,8 @@ import {
   errorMessage,
   justificationRequired,
   reasonLabel,
+  rubricLabels,
+  rubricMarks,
   rubricSummary,
   timeLeft,
 } from './review-rules';
@@ -87,6 +89,20 @@ describe('review rules', () => {
     );
     expect(rubricSummary('rag', [mark('P'), mark('P')])).toBe('P en los párrafos 1 y 2 (parcial).');
     expect(rubricSummary('rag', [mark()])).toBe('');
+  });
+
+  it('turns marks into stored labels and back, leaving out unlabelled units', () => {
+    const marks: RubricMark[] = [
+      { claim: 'R', question: 'Q1', defect: '' },
+      { claim: '', question: '', defect: '' },
+      { claim: '', question: '', defect: 'G1' },
+    ];
+    const labels = rubricLabels(marks);
+    expect(labels).toEqual([
+      { position: 1, claim: 'R', question: 'Q1', defect: null },
+      { position: 3, claim: null, question: null, defect: 'G1' },
+    ]);
+    expect(rubricSummary('qa', rubricMarks(labels))).toBe(rubricSummary('qa', marks));
   });
 
   it('explains known errors and reports the status of unknown ones', () => {

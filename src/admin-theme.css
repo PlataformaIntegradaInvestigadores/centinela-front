@@ -694,6 +694,15 @@ textarea.cv-field {
   color: var(--cv-red);
   font-family: var(--cv-sans);
 }
+.cv-admin .cv-source.is-missing .cv-source-text.is-submitted {
+  border-left-color: var(--cv-amber);
+  color: var(--cv-ink-2);
+  font-family: var(--cv-serif);
+}
+.cv-admin .cv-source-text.is-submitted .cv-label {
+  display: block;
+  font-family: var(--cv-sans);
+}
 
 /* RAG citations */
 .cv-admin .cv-cite {

@@ -1,4 +1,10 @@
-import { CaseType, GovernanceError, ReviewOutcome, ReviewPlan } from './review.interface';
+import {
+  CaseType,
+  GovernanceError,
+  ReviewOutcome,
+  ReviewPlan,
+  RubricLabel,
+} from './review.interface';
 
 export const MAX_JUSTIFICATION_LENGTH = 2000;
 
@@ -121,6 +127,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   INVALID_REQUEST: 'La solicitud no es válida. Revisa los campos.',
   INVALID_RAG_CORRECTION:
     'La corrección debe citar al menos una fuente y todas sus citas deben tener bloque.',
+  INVALID_RUBRIC_LABELS:
+    'Las etiquetas de la rúbrica no corresponden a este expediente. Recárgalo y vuelve a etiquetar.',
   ADMIN_VERIFIER_UNAVAILABLE: 'El verificador de administrador no responde. Intenta más tarde.',
   SUPERVISION_NOT_CONFIGURED: 'La supervisión no está configurada en el servicio.',
   ASSESSMENT_NOT_FOUND: 'No existe una decisión registrada con ese identificador.',
@@ -208,6 +216,27 @@ export interface RubricMark {
   claim: string;
   question: string;
   defect: string;
+}
+
+/** The labelled units only, as the service stores them. */
+export function rubricLabels(marks: RubricMark[]): RubricLabel[] {
+  return marks
+    .map((mark, i) => ({
+      position: i + 1,
+      claim: mark.claim || null,
+      question: mark.question || null,
+      defect: mark.defect || null,
+    }))
+    .filter((label) => label.claim || label.question || label.defect);
+}
+
+/** Stored labels back to one mark per unit, so both directions share the same wording. */
+export function rubricMarks(labels: RubricLabel[]): RubricMark[] {
+  const marks: RubricMark[] = [];
+  for (const { position, claim, question, defect } of labels) {
+    marks[position - 1] = { claim: claim ?? '', question: question ?? '', defect: defect ?? '' };
+  }
+  return marks;
 }
 
 /** Labels as justification text, defects first: «N en el par 2 (no respaldada).» */

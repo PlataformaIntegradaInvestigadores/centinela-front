@@ -31,6 +31,7 @@ import {
   errorMessage,
   justificationHint,
   justificationRequired,
+  rubricLabels,
   rubricSummary,
 } from 'src/app/search-engine/domain/entities/review-rules';
 import { ReviewService } from 'src/app/search-engine/domain/services/review.service';
@@ -102,7 +103,7 @@ export class ReviewResolutionFormComponent implements OnChanges {
   }
 
   get marked(): number {
-    return this.marks.filter((mark) => mark.claim || mark.question || mark.defect).length;
+    return rubricLabels(this.marks).length;
   }
 
   get labelsText(): string {
@@ -270,6 +271,9 @@ export class ReviewResolutionFormComponent implements OnChanges {
     const justification = this.justification.trim();
     if (justification) {
       body.justification = justification;
+    }
+    if (this.marked) {
+      body.rubric_labels = rubricLabels(this.marks);
     }
     if (outcome === 'modify') {
       if (this.caseType === 'recommendation') {

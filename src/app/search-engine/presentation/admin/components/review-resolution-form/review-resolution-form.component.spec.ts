@@ -358,6 +358,19 @@ describe('ReviewResolutionFormComponent', () => {
       expect(form.dirty).toBeTrue();
     });
 
+    it('sends the labels of the original answer as data, also with a correction', () => {
+      setup(qa, 'qa');
+      form.choose('approve');
+      expect(form.request().rubric_labels).toBeUndefined();
+      select('claim-1', 'N');
+      form.choose('modify');
+      form.removePair(0);
+      form.justification = 'Par retirado';
+      expect(form.request().rubric_labels).toEqual([
+        { position: 2, claim: 'N', question: null, defect: null },
+      ]);
+    });
+
     it('is not offered for the recommender', () => {
       setup(reco, 'recommendation');
       expect(fixture.nativeElement.querySelector('.cv-rubric')).toBeNull();

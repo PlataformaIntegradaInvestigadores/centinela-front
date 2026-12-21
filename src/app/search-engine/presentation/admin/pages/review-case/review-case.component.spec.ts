@@ -101,6 +101,19 @@ describe('ReviewCaseComponent', () => {
     expect(text).toContain('Por qué se retuvo');
   });
 
+  it('passes the query and the submitted text, or says the query was not kept', () => {
+    const sent = [{ article_id: 'SYN-A02', title: 'T', text: 'Texto' }];
+    render(qaCase({ query: '¿Qué efecto tuvo?', submitted_documents: sent }));
+    const find = (tag: string) => fixture.nativeElement.querySelector(`.cv-qa-grid ${tag}`);
+    expect(find('app-review-panel').description).toBe('Consulta: ¿Qué efecto tuvo?');
+    expect(find('app-review-sources').submitted).toEqual(sent);
+    reviews.getCase.and.returnValue(of(qaCase()));
+    component.load();
+    fixture.detectChanges();
+    expect(find('app-review-panel').description).toContain('no conserva la consulta');
+    expect(find('app-review-sources').submitted).toEqual([]);
+  });
+
   it('reloads when the route changes', () => {
     render(qaCase());
     params.next(convertToParamMap({ caseId: 'qa-2' }));

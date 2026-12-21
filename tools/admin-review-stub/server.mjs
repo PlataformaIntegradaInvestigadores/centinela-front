@@ -59,6 +59,8 @@ const cases = [
       },
     ],
     source_article_ids: ['SYN-A02'],
+    query: '¿Cómo afecta la revisión abierta al tiempo de decisión?',
+    submitted_documents: [],
   },
   {
     case_id: 'qa-0002-fuente-incompleta',
@@ -82,6 +84,14 @@ const cases = [
       },
     ],
     source_article_ids: ['SYN-A01', 'SYN-X99'],
+    query: '¿Qué frena la reutilización de datos abiertos?',
+    submitted_documents: [
+      {
+        article_id: 'SYN-X99',
+        title: 'Encuesta sintética sobre datos abiertos',
+        text: 'Respondieron 412 investigadores. La barrera principal fue la falta de metadatos.',
+      },
+    ],
   },
   {
     case_id: 'reco-0001-sin-metadatos',
@@ -189,6 +199,9 @@ const cases = [
     reason_codes: ['HUMAN_REVIEW_REQUIRED', 'PARTIAL_GENERATION'],
     qa_pairs: [{ question: '¿Cuántas descargas más?', answer: '3,5 veces más descargas.' }],
     source_article_ids: ['SYN-A03'],
+    // A case stored before ADR 0014 has no query.
+    query: null,
+    submitted_documents: [],
   },
 ];
 
@@ -262,6 +275,22 @@ function readBody(req) {
   });
 }
 
+// ADR 0014: unique positions of the retained answer, at least one code each.
+function validLabels(c, labels) {
+  const units = c.rag
+    ? c.rag.answer_text.split(/\n\s*\n/).filter((text) => text.trim()).length
+    : (c.qa_pairs?.length ?? 0);
+  return (
+    Array.isArray(labels) &&
+    labels.length > 0 &&
+    new Set(labels.map((label) => label.position)).size === labels.length &&
+    labels.every(
+      ({ position, claim, question, defect }) =>
+        position >= 1 && position <= units && (claim || question || defect) && !(c.rag && question),
+    )
+  );
+}
+
 function resolve(c, body) {
   const type = caseType(c);
   const outcome = body.outcome;
@@ -282,6 +311,8 @@ function resolve(c, body) {
     });
     return [409, 'CASE_EXPIRED'];
   }
+  const labels = body.rubric_labels;
+  if (labels !== undefined && !validLabels(c, labels)) return [422, 'INVALID_RUBRIC_LABELS'];
   let departed;
   if (type === 'recommendation') {
     const ranks = body.retained_ranks;
@@ -318,6 +349,7 @@ function resolve(c, body) {
     ...(type === 'recommendation'
       ? { proposed_outcome: c.review_plan.outcome, departed_from_plan: departed }
       : {}),
+    ...(labels ? { rubric_labels: labels } : {}),
   };
   resolutions.set(c.case_id, resolution);
   return [201, { case_id: c.case_id, ...resolution }];

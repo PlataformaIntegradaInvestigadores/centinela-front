@@ -67,7 +67,14 @@
         <!-- Q&A: the pairs, with the corpus text of their sources in the margin (rubric §9) -->
         <div *ngIf="caseType === 'qa'" class="cv-qa-grid">
           <div>
-            <app-review-panel heading="Respuesta retenida">
+            <app-review-panel
+              heading="Respuesta retenida"
+              [description]="
+                rc.query
+                  ? 'Consulta: ' + rc.query
+                  : 'Este expediente no conserva la consulta original.'
+              "
+            >
               <ol>
                 <li *ngFor="let pair of rc.qa_pairs; let i = index" class="cv-pair">
                   <p class="cv-pair-q">
@@ -79,7 +86,10 @@
             </app-review-panel>
           </div>
           <div>
-            <app-review-sources [articleIds]="rc.source_article_ids ?? []"></app-review-sources>
+            <app-review-sources
+              [articleIds]="rc.source_article_ids ?? []"
+              [submitted]="rc.submitted_documents ?? []"
+            ></app-review-sources>
           </div>
         </div>
 
@@ -254,7 +264,10 @@
 
   <aside class="cv-case-aside">
     <ng-container *ngIf="rc.resolution">
-      <app-review-resolution-view [resolution]="rc.resolution"></app-review-resolution-view>
+      <app-review-resolution-view
+        [resolution]="rc.resolution"
+        [caseType]="caseType"
+      ></app-review-resolution-view>
       <div class="flex flex-wrap items-center gap-4">
         <button
           type="button"

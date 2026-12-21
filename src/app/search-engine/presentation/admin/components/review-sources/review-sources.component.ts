@@ -1,6 +1,7 @@
 import { Component, Input, OnChanges, OnDestroy } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subscription, catchError, forkJoin, map, of } from 'rxjs';
+import { SubmittedDocument } from 'src/app/search-engine/domain/entities/review.interface';
 import { ArticleService } from 'src/app/search-engine/domain/services/article.service';
 
 export interface SourceText {
@@ -11,12 +12,14 @@ export interface SourceText {
   missing: boolean;
   /** The lookup failed for another reason, so nothing is known about the source. */
   failed?: boolean;
+  /** Text the requester sent, used only when the corpus gives none. */
+  submitted?: SubmittedDocument;
 }
 
 /**
  * Shows the corpus text behind each source ID of a retained Q&A answer (rubric §9).
- * The service keeps only the IDs, so the text comes from the search corpus, not from
- * the context the generator received.
+ * The text comes from the search corpus, not from the context the generator received. Without a
+ * corpus record, it shows the text sent with the request, marked as unverified (ADR 0014).
  */
 @Component({
   selector: 'app-review-sources',
@@ -24,6 +27,7 @@ export interface SourceText {
 })
 export class ReviewSourcesComponent implements OnChanges, OnDestroy {
   @Input() articleIds: string[] = [];
+  @Input() submitted: SubmittedDocument[] = [];
 
   sources: SourceText[] = [];
   loading = false;
@@ -54,7 +58,15 @@ export class ReviewSourcesComponent implements OnChanges, OnDestroy {
           })),
           catchError((error: HttpErrorResponse) => {
             const missing = error.status === 404;
-            return of({ articleId, title: null, abstract: null, missing, failed: !missing });
+            const submitted = this.submitted.find((item) => item.article_id === articleId);
+            return of({
+              articleId,
+              title: null,
+              abstract: null,
+              missing,
+              failed: !missing,
+              submitted,
+            });
           }),
         ),
       ),
