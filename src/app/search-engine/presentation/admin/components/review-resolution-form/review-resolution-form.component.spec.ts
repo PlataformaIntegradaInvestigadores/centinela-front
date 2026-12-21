@@ -307,18 +307,82 @@ describe('ReviewResolutionFormComponent', () => {
     expect(form.proposed).toBeNull();
     expect(form.placeholder).toContain('párrafo');
     setup(qa, 'qa');
-    expect(form.placeholder).toContain('par 2');
+    expect(form.placeholder).toContain('en el par');
   });
 
-  it('asks for the wide layout only for text editors', () => {
-    const editing: boolean[] = [];
-    form.editing.subscribe((v) => editing.push(v));
+  it('gives no case data in the example of a justification', () => {
+    for (const [reviewCase, type] of [
+      [qa, 'qa'],
+      [reco, 'recommendation'],
+      [rag, 'rag'],
+    ] as [ReviewCase, CaseType][]) {
+      setup(reviewCase, type);
+      expect(form.placeholder).not.toMatch(/\d/);
+    }
+  });
+
+  describe('rubric labels', () => {
+    const select = (id: string, value: string) => {
+      const field: HTMLSelectElement = fixture.nativeElement.querySelector(`#${id}`);
+      field.value = value;
+      field.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    };
+
+    it('writes the labels before the reviewer text and replaces only its own', () => {
+      setup(qa, 'qa');
+      expect(form.dirty).toBeFalse();
+      form.justification = 'La fuente no lo dice.';
+      select('claim-1', 'N');
+      select('relevance-0', 'Q1');
+      expect(form.marked).toBe(2);
+      expect(form.outcome).toBeNull();
+      form.insertLabels();
+      expect(form.justification).toBe(
+        'N en el par 2 (no respaldada). Q1 en el par 1 (pregunta pertinente).\nLa fuente no lo dice.',
+      );
+      select('relevance-0', '');
+      select('defect-1', 'G1');
+      form.insertLabels();
+      expect(form.justification).toBe(
+        'G1 en el par 2 (fabricación). N en el par 2 (no respaldada).\nLa fuente no lo dice.',
+      );
+    });
+
+    it('labels RAG paragraphs without a question label and counts as unsent work', () => {
+      setup({ ...rag, rag: { ...rag.rag!, answer_text: 'Uno [1].\n\nDos [1].' } }, 'rag');
+      expect(form.marks.length).toBe(2);
+      expect(fixture.nativeElement.querySelector('#relevance-0')).toBeNull();
+      select('claim-0', 'P');
+      expect(form.labelsText).toBe('P en el párrafo 1 (parcial).');
+      expect(form.dirty).toBeTrue();
+    });
+
+    it('is not offered for the recommender', () => {
+      setup(reco, 'recommendation');
+      expect(fixture.nativeElement.querySelector('.cv-rubric')).toBeNull();
+    });
+  });
+
+  it('keeps the pair numbers of the file after a withdrawal and restores the text', () => {
+    setup(qa, 'qa');
+    form.choose('modify');
+    expect(form.edited).toBeFalse();
+    form.removePair(0);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Pregunta 2');
+    expect(fixture.nativeElement.textContent).not.toContain('Pregunta 1');
+    form.restoreAnswer();
+    expect(form.edited).toBeFalse();
+    expect(form.pairs.length).toBe(2);
+  });
+
+  it('warns about a literal [n] left in the corrected answer', () => {
     setup(rag, 'rag');
     form.choose('modify');
-    setup(reco, 'recommendation');
-    form.choose('modify');
-    form.choose('reject');
-    expect(editing).toEqual([true, false, false]);
+    form.answerText = 'Uno [1]. Dos [n].';
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('sin número');
   });
 
   it('is dirty while a decision is unsent and clean after it is saved', () => {

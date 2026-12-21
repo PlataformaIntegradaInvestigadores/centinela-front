@@ -25,8 +25,8 @@
         <span
           *ngIf="pending !== null && pending > 0"
           class="cv-nav-count"
-          [attr.aria-label]="pending + ' pendientes'"
-          >{{ pending }}</span
+          [attr.aria-label]="(more ? 'Más de ' : '') + pending + ' pendientes'"
+          >{{ pending }}{{ more ? '+' : '' }}</span
         >
       </a>
     </li>

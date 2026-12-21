@@ -170,6 +170,76 @@ describe('ReviewCaseComponent', () => {
     expect(html.textContent).toContain('Texto del bloque.');
   });
 
+  describe('RAG blocks', () => {
+    const summary = () => fixture.nativeElement.querySelector('#block-1 summary') as HTMLElement;
+    const button = (text: string) =>
+      (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]).find(
+        (b) => b.textContent?.includes(text),
+      ) as HTMLButtonElement;
+
+    beforeEach(() => {
+      document.body.appendChild(fixture.nativeElement);
+      render(ragCase());
+    });
+
+    it('start folded, with the title and whether the answer cites them', () => {
+      expect(fixture.nativeElement.querySelector('details').open).toBeFalse();
+      expect(summary().textContent).toContain('Tesis');
+      expect(summary().textContent).toContain('citado');
+    });
+
+    it('open from a citation without leaving the file, and lead back to it', fakeAsync(() => {
+      const cite: HTMLElement = fixture.nativeElement.querySelector('a.cv-cite');
+      const click = new MouseEvent('click', { cancelable: true, bubbles: true });
+      cite.dispatchEvent(click);
+      fixture.detectChanges();
+      tick();
+      expect(click.defaultPrevented).toBeTrue();
+      expect(fixture.nativeElement.querySelector('details').open).toBeTrue();
+      expect(document.activeElement).toBe(summary());
+      button('Volver a la cita').click();
+      fixture.detectChanges();
+      tick();
+      expect(document.activeElement).toBe(cite);
+      expect(button('Volver a la cita')).toBeUndefined();
+      discardPeriodicTasks();
+    }));
+
+    it('unfold and fold together', () => {
+      const rag = component.reviewCase!.rag!;
+      button('Desplegar todos').click();
+      expect(component.allBlocksOpen(rag)).toBeTrue();
+      component.toggleBlock(1, false);
+      expect(component.allBlocksOpen(rag)).toBeFalse();
+      component.toggleBlock(1, true);
+      component.toggleAllBlocks(rag);
+      expect(component.openBlocks.size).toBe(0);
+    });
+  });
+
+  it('marks a literal [n] as a citation without a number', () => {
+    const reviewCase = ragCase();
+    reviewCase.rag!.answer_text = 'Más descargas [n].';
+    render(reviewCase);
+    expect(fixture.nativeElement.querySelector('mark').textContent).toContain('cita sin número');
+  });
+
+  it('offers a jump to the decision only while the file is open', fakeAsync(() => {
+    const title = document.createElement('h2');
+    title.id = 'decision-title';
+    title.tabIndex = -1;
+    document.body.appendChild(title);
+    render(qaCase());
+    fixture.nativeElement.querySelector('.cv-case-jump button').click();
+    tick();
+    expect(document.activeElement).toBe(title);
+    title.remove();
+    component.reviewCase = qaCase({ status: 'approve' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.cv-case-jump')).toBeNull();
+    discardPeriodicTasks();
+  }));
+
   it('applies a new resolution without reloading', () => {
     render(qaCase());
     component.onResolved({
@@ -281,6 +351,7 @@ describe('answerSegments', () => {
   });
 
   it('treats position zero as unknown and keeps plain text whole', () => {
+    expect(answerSegments('a [N]', 3)).toEqual([{ text: 'a ' }, { unnumbered: '[N]' }]);
     expect(answerSegments('[0]', 3)).toEqual([{ position: 0, known: false }]);
     expect(answerSegments('sin citas', 3)).toEqual([{ text: 'sin citas' }]);
   });

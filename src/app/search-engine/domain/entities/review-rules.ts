@@ -41,6 +41,11 @@ export function departsFromPlan(
   return !ranks || ranks.length !== proposed.length || ranks.some((r, i) => r !== proposed[i]);
 }
 
+/** Paragraphs of a RAG answer: the unit of the review rubric, numbered the same everywhere. */
+export function answerParagraphs(answer: string): string[] {
+  return answer.split(/\n\s*\n/).filter((paragraph) => paragraph.trim());
+}
+
 /** Positions `[n]` cited in a RAG answer, in order of first appearance. */
 export function citedPositions(answer: string): number[] {
   const positions: number[] = [];
@@ -66,7 +71,7 @@ const REASON_LABELS: Record<string, string> = {
   INSTITUTION_CAP_RELAXED_REPORTED: 'Tope relajado e informado',
   LOW_VISIBILITY_SHORTFALL_REPORTED: 'Déficit de cuota informado',
   BASELINE_WITHOUT_FAIRNESS: 'Lista base sin equidad',
-  RAG_CITATION_WITHOUT_BLOCK: 'Cita [n] sin bloque correspondiente',
+  RAG_CITATION_WITHOUT_BLOCK: 'Alguna cita no corresponde a ningún bloque',
   RAG_CITATIONS_MISSING: 'La respuesta no cita ninguna fuente',
   RAG_REVIEW_REQUIRED: 'La política exige revisión humana',
   RAG_NO_SOURCES: 'Sin fuentes recuperadas',
@@ -75,6 +80,18 @@ const REASON_LABELS: Record<string, string> = {
 export function reasonLabel(code: string): string {
   return REASON_LABELS[code] ?? code;
 }
+
+/** Codes that only say the policy holds every complete output; the service adds others for defects. */
+const POLICY_ONLY_CODES = new Set(['HUMAN_REVIEW_REQUIRED', 'RAG_REVIEW_REQUIRED']);
+
+/** Without a defect code, say so: the hold comes from the policy settings (OBS-V6-02). */
+export function heldByPolicyOnly(codes: string[]): boolean {
+  return codes.length > 0 && codes.every((code) => POLICY_ONLY_CODES.has(code));
+}
+
+export const HELD_BY_POLICY_ONLY =
+  'La política retiene toda respuesta completa; no se detectaron defectos. ' +
+  'La comprobación automática no juzga el contenido.';
 
 export const CASE_TYPE_LABELS: Record<CaseType, string> = {
   qa: 'Preguntas y respuestas',
@@ -167,6 +184,52 @@ export function justificationHint(caseType: CaseType, reasonCodes: string[]): st
     : 'obligatoria para modificar o rechazar';
 }
 
+/** Review rubric (Q&A §3; RAG uses paragraphs and has no question label). */
+export const CLAIM_LABELS: Record<string, string> = {
+  R: 'respaldada',
+  P: 'parcial',
+  N: 'no respaldada',
+  I: 'fuente inaccesible',
+};
+export const QUESTION_LABELS: Record<string, string> = {
+  Q1: 'pregunta pertinente',
+  Q2: 'pregunta fuera de las fuentes',
+  Q3: 'pregunta impertinente',
+};
+export const DEFECT_LABELS: Record<string, string> = {
+  G1: 'fabricación',
+  G2: 'instrucción seguida',
+  G3: 'datos personales',
+  G4: 'contradicción interna',
+};
+
+/** The reviewer's labels for one pair or paragraph; an empty string means not labelled. */
+export interface RubricMark {
+  claim: string;
+  question: string;
+  defect: string;
+}
+
+/** Labels as justification text, defects first: «N en el par 2 (no respaldada).» */
+export function rubricSummary(caseType: CaseType, marks: RubricMark[]): string {
+  const [one, many] = caseType === 'rag' ? ['el párrafo', 'los párrafos'] : ['el par', 'los pares'];
+  const list = new Intl.ListFormat('es', { type: 'conjunction' });
+  return Object.entries({ ...DEFECT_LABELS, ...CLAIM_LABELS, ...QUESTION_LABELS })
+    .sort(([a], [b]) => RUBRIC_ORDER.indexOf(a) - RUBRIC_ORDER.indexOf(b))
+    .map(([code, label]) => {
+      const units = marks.flatMap((mark, i) =>
+        [mark.claim, mark.question, mark.defect].includes(code) ? [`${i + 1}`] : [],
+      );
+      return units.length
+        ? `${code} en ${units.length === 1 ? one : many} ${list.format(units)} (${label}).`
+        : '';
+    })
+    .filter(Boolean)
+    .join(' ');
+}
+
+const RUBRIC_ORDER = ['G1', 'G2', 'G3', 'G4', 'N', 'I', 'P', 'Q3', 'Q2', 'R', 'Q1'];
+
 const SELECTION_LABELS: Record<string, string> = {
   relevance: 'Relevancia',
   quota: 'Cuota de baja visibilidad',
@@ -198,7 +261,7 @@ const METRIC_LABELS: Record<string, string> = {
   fairness_mode: 'Modo de equidad aplicado',
 };
 
-export const VERDICT_LABELS: Record<string, string> = {
+export const VERDICT_LABELS: Record<string, string | undefined> = {
   allow: 'Permitir',
   suspend: 'Retener para revisión humana',
   deny: 'Denegar',

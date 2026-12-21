@@ -24,7 +24,7 @@ describe('ReviewSourcesComponent', () => {
     articles.getArticleById.and.callFake((id: string) =>
       id === 'SYN-A01'
         ? of({ title: 'Datos abiertos', abstract: 'El 35 % reutilizó datos.' } as Article)
-        : throwError(() => new Error('404')),
+        : throwError(() => ({ status: 404 })),
     );
     component.articleIds = ['SYN-A01', 'SYN-X99'];
     component.ngOnChanges();
@@ -37,11 +37,28 @@ describe('ReviewSourcesComponent', () => {
         abstract: 'El 35 % reutilizó datos.',
         missing: false,
       },
-      { articleId: 'SYN-X99', title: null, abstract: null, missing: true },
+      { articleId: 'SYN-X99', title: null, abstract: null, missing: true, failed: false },
     ]);
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('El 35 % reutilizó datos.');
+    expect(text).toContain('Fuente no disponible');
     expect(text).toContain('No está en el corpus');
+    expect(text).not.toContain('Sin título');
+    expect(component.anyFailed).toBeFalse();
+  });
+
+  it('does not report a failed lookup as a missing source, and retries', () => {
+    articles.getArticleById.and.returnValue(throwError(() => ({ status: 503 })));
+    component.articleIds = ['SYN-A01'];
+    component.ngOnChanges();
+    fixture.detectChanges();
+    expect(component.sources[0].missing).toBeFalse();
+    expect(fixture.nativeElement.textContent).not.toContain('No está en el corpus');
+    articles.getArticleById.and.returnValue(of({ title: 'T', abstract: 'Texto' } as Article));
+    fixture.nativeElement.querySelector('button').click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Texto');
+    expect(fixture.nativeElement.querySelector('button')).toBeNull();
   });
 
   it('shows a record without title or abstract as such', () => {

@@ -97,10 +97,20 @@
 .cv-admin *::after {
   font-family: inherit;
 }
+/* The reset above must not reach icon ligatures, or they print as words. */
+.cv-admin .material-icons {
+  font-family: 'Material Icons';
+}
+.cv-admin .fas,
+.cv-admin .fas::before {
+  font-family: 'Font Awesome 6 Free';
+}
+/* Material's .mat-typography sets its own font on headings, so inherit is repeated here. */
 .cv-admin h1,
 .cv-admin h2,
 .cv-admin h3,
 .cv-admin h4 {
+  font-family: inherit;
   font-size: inherit;
   font-weight: inherit;
   line-height: inherit;
@@ -408,6 +418,22 @@
 .cv-admin .cv-link:hover {
   text-decoration-color: currentColor;
 }
+/* An inline action that reads as a link. */
+.cv-admin .cv-link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.cv-admin .cv-link-button:disabled {
+  color: var(--cv-ink-3);
+  text-decoration: none;
+  cursor: not-allowed;
+}
+.cv-admin .cv-link-button.cv-text-red {
+  color: var(--cv-red);
+}
 .cv-admin .cv-field {
   display: block;
   width: 100%;
@@ -692,11 +718,58 @@ textarea.cv-field {
   padding: 0.0625rem 0.3125rem;
   border-radius: 3px;
   vertical-align: 0.15em;
+  white-space: nowrap;
 }
+/* Paragraph numbers in the margin: the rubric refers to them. */
+.cv-admin .cv-paragraph {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+}
+.cv-admin .cv-paragraph + .cv-paragraph {
+  margin-top: 0.75rem;
+}
+.cv-admin .cv-paragraph .cv-pair-index {
+  line-height: 1.7rem;
+}
+.cv-admin .cv-cite {
+  scroll-margin-top: 6rem;
+}
+/* A retrieved block folds to one line: position, title and whether the answer cites it. */
 .cv-admin .cv-block {
-  scroll-margin-top: 1.5rem;
+  border-bottom: 1px solid var(--cv-rule-soft);
 }
-.cv-admin .cv-block:target .cv-source-text {
+.cv-admin .cv-block summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.625rem;
+  padding: 0.625rem 0;
+  scroll-margin-top: 1.5rem;
+  cursor: pointer;
+}
+.cv-admin .cv-block summary:hover .cv-block-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cv-admin .cv-block-title {
+  font-weight: 500;
+}
+.cv-admin .cv-block-cited {
+  font-size: 0.8125rem;
+  color: var(--cv-ink-3);
+  white-space: nowrap;
+}
+.cv-admin .cv-block-cited.is-cited {
+  color: var(--cv-ink);
+  font-weight: 600;
+}
+.cv-admin .cv-block[open] {
+  padding-bottom: 1rem;
+}
+.cv-admin .cv-block .cv-link-button {
+  margin-top: 0.75rem;
+}
+.cv-admin .cv-block.is-target .cv-source-text {
   border-left-color: var(--cv-navy);
   background: var(--cv-navy-wash);
 }
@@ -792,6 +865,41 @@ textarea.cv-field {
   outline-offset: 2px;
 }
 
+/* Rubric labels: folded until the reviewer wants help wording the justification. */
+.cv-admin .cv-rubric {
+  margin-top: 1.25rem;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--cv-rule);
+  border-radius: var(--cv-radius);
+}
+.cv-admin .cv-rubric summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.cv-admin .cv-rubric summary .cv-label {
+  font-weight: 400;
+}
+.cv-admin .cv-rubric[open] summary {
+  margin-bottom: 0.5rem;
+}
+.cv-admin .cv-rubric-unit {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--cv-rule-soft);
+}
+.cv-admin .cv-rubric-unit > p {
+  grid-column: 1 / -1;
+  font-weight: 500;
+}
+.cv-admin .cv-rubric-unit .cv-field {
+  padding-block: 0.25rem;
+  font-size: 0.875rem;
+}
+
 /* ---------- Skeleton ---------- */
 .cv-admin .cv-skeleton {
   border-radius: var(--cv-radius);
@@ -814,16 +922,18 @@ textarea.cv-field {
 /* ---------- Case layout ---------- */
 .cv-admin .cv-case {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 22rem;
+  grid-template-columns: minmax(0, 1fr) clamp(21rem, 30vw, 28rem);
   gap: 1.75rem;
   align-items: start;
 }
-.cv-admin .cv-case.is-editing {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-}
+/* Same width for every outcome; long forms scroll inside, with the gutter always reserved. */
 .cv-admin .cv-case-aside {
   position: sticky;
   top: 1.25rem;
+  max-height: calc(100vh - 2.5rem);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -851,24 +961,59 @@ textarea.cv-field {
   background: var(--cv-sheet-tint);
   border-radius: var(--cv-radius);
 }
+/* The sources go to the margin only when the sheet itself has room for them. */
+.cv-admin .cv-case .cv-sheet {
+  container-type: inline-size;
+}
 .cv-admin .cv-qa-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 2rem;
 }
-@media (max-width: 1279px) {
-  .cv-admin .cv-case,
-  .cv-admin .cv-case.is-editing {
-    grid-template-columns: minmax(0, 1fr);
+@container (min-width: 44rem) {
+  .cv-admin .cv-qa-grid {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+}
+.cv-admin .cv-case-jump {
+  display: none;
+}
+@media (max-width: 1119px) {
+  /* Flex, not grid: a sticky grid item could not leave its own row. */
+  .cv-admin .cv-case {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .cv-admin .cv-case-jump .cv-btn {
+    white-space: nowrap;
   }
   .cv-admin .cv-case-aside {
     position: static;
+    max-height: none;
+    overflow: visible;
   }
-  .cv-admin .cv-qa-grid {
-    grid-template-columns: minmax(0, 1fr);
+  .cv-admin .cv-case-jump {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem 1rem;
+    background: var(--cv-sheet);
+    border: 1px solid var(--cv-rule);
+    border-radius: var(--cv-radius);
   }
 }
 @media (max-width: 639px) {
+  .cv-admin .cv-case-jump {
+    gap: 0.5rem;
+    padding: 0.75rem;
+  }
+  .cv-admin .cv-case-jump .cv-btn {
+    padding-inline: 0.75rem;
+  }
   .cv-admin .cv-title {
     font-size: 1.625rem;
   }

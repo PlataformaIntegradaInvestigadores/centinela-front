@@ -12,17 +12,38 @@
   </div>
   <p *ngIf="loading" class="sr-only" role="status">Cargando fuentes…</p>
   <ol>
-    <li *ngFor="let source of sources" class="cv-source" [class.is-missing]="source.missing">
+    <li
+      *ngFor="let source of sources"
+      class="cv-source"
+      [class.is-missing]="source.missing || source.failed"
+    >
       <p class="cv-source-title">
-        {{ source.title ?? 'Sin título' }}
+        {{
+          source.missing || source.failed ? 'Fuente no disponible' : (source.title ?? 'Sin título')
+        }}
         <span class="cv-id" translate="no">· {{ source.articleId }}</span>
       </p>
       <p *ngIf="source.missing" class="cv-source-text">
-        No está en el corpus: esta fuente no puede verificarse.
+        No está en el corpus, así que su texto no puede leerse aquí. Búscala por su identificador
+        fuera del panel. Si tampoco aparece, etiqueta con I (fuente inaccesible) lo que dependa solo
+        de ella y no lo des por respaldado.
       </p>
-      <p *ngIf="!source.missing" class="cv-source-text whitespace-pre-line">
+      <p *ngIf="source.failed" class="cv-source-text">
+        No se pudo consultar el corpus. Esto no indica que la fuente falte: reintenta antes de
+        decidir.
+      </p>
+      <p *ngIf="!source.missing && !source.failed" class="cv-source-text whitespace-pre-line">
         {{ source.abstract ?? 'El registro no tiene resumen.' }}
       </p>
     </li>
   </ol>
+  <button
+    *ngIf="anyFailed"
+    type="button"
+    class="cv-btn cv-btn-quiet"
+    style="margin-top: 1rem"
+    (click)="load()"
+  >
+    Reintentar
+  </button>
 </app-review-panel>

@@ -18,7 +18,7 @@
   (action)="load()"
 ></app-review-error>
 
-<div *ngIf="reviewCase as rc" class="cv-case" [class.is-editing]="editing" style="margin-top: 1rem">
+<div *ngIf="reviewCase as rc" class="cv-case" style="margin-top: 1rem">
   <article class="cv-sheet" [attr.aria-labelledby]="'case-title'">
     <div class="cv-sheet-body">
       <header>
@@ -153,52 +153,81 @@
         <!-- RAG: the answer with each [n] tied to the text of its block -->
         <ng-container *ngIf="caseType === 'rag' && rc.rag as rag">
           <app-review-panel heading="Respuesta retenida" [description]="'Consulta: ' + rag.query">
-            <div class="cv-prose flex flex-col gap-3">
-              <p *ngFor="let paragraph of paragraphs(rag)">
-                <ng-container *ngFor="let segment of paragraph">
-                  <ng-container *ngIf="isText(segment); else cite">{{ segment.text }}</ng-container>
-                  <ng-template #cite>
-                    <a
-                      *ngIf="asCitation(segment).known; else unknown"
-                      class="cv-cite"
-                      [href]="'#block-' + asCitation(segment).position"
-                      >[{{ asCitation(segment).position }}]</a
-                    >
-                    <ng-template #unknown>
-                      <mark class="cv-cite-missing"
-                        >[{{ asCitation(segment).position }}] sin bloque</mark
-                      >
-                    </ng-template>
-                  </ng-template>
-                </ng-container>
-              </p>
-            </div>
+            <ol>
+              <li *ngFor="let paragraph of paragraphs; let i = index" class="cv-paragraph">
+                <span class="cv-pair-index"><span class="sr-only">Párrafo </span>{{ i + 1 }}.</span>
+                <p class="cv-prose">
+                  <ng-container *ngFor="let segment of paragraph"
+                    ><ng-container *ngIf="view(segment) as part"
+                      >{{ part.text
+                      }}<a
+                        *ngIf="part.known"
+                        class="cv-cite"
+                        [href]="'#block-' + part.position"
+                        [attr.aria-label]="'Cita ' + part.position + ': ver el bloque'"
+                        (click)="goToBlock($event, part.position!)"
+                        >[{{ part.position }}]</a
+                      ><mark *ngIf="part.known === false" class="cv-cite-missing"
+                        >[{{ part.position }}] sin bloque</mark
+                      ><mark *ngIf="part.unnumbered" class="cv-cite-missing"
+                        >{{ part.unnumbered }} cita sin número</mark
+                      ></ng-container
+                    ></ng-container
+                  >
+                </p>
+              </li>
+            </ol>
           </app-review-panel>
           <app-review-panel
             heading="Fuentes recuperadas"
             description="Texto de cada bloque, en el orden en que lo recibió el generador."
           >
-            <ol>
-              <li
-                *ngFor="let block of rag.blocks; let i = index"
-                class="cv-source cv-block"
-                [id]="'block-' + (i + 1)"
-              >
-                <p class="cv-source-title">
-                  <span class="cv-num">[{{ i + 1 }}]</span> {{ block.title || block.cite_id }}
-                  <span *ngIf="!rag.cited_positions.includes(i + 1)" class="cv-id"
-                    >· no citado</span
-                  >
-                </p>
-                <p
-                  *ngIf="block.authors_mention || block.authors_raw || block.year || block.doi_raw"
-                  class="cv-id"
+            <button
+              *ngIf="rag.blocks.length"
+              type="button"
+              class="cv-link cv-link-button"
+              (click)="toggleAllBlocks(rag)"
+            >
+              {{ allBlocksOpen(rag) ? 'Plegar todos' : 'Desplegar todos' }}
+            </button>
+            <ol style="margin-top: 0.5rem">
+              <li *ngFor="let block of rag.blocks; let i = index" [id]="'block-' + (i + 1)">
+                <details
+                  #details
+                  class="cv-block"
+                  [class.is-target]="targetBlock === i + 1"
+                  [open]="openBlocks.has(i + 1)"
+                  (toggle)="toggleBlock(i + 1, details.open)"
                 >
-                  {{ block.authors_mention ?? block.authors_raw
-                  }}<span *ngIf="block.year"> · {{ block.year }}</span
-                  ><span *ngIf="block.doi_raw" translate="no"> · {{ block.doi_raw }}</span>
-                </p>
-                <p class="cv-source-text whitespace-pre-line">{{ block.text }}</p>
+                  <summary>
+                    <span class="cv-num">[{{ i + 1 }}]</span>
+                    <span class="cv-block-title">{{ block.title || block.cite_id }}</span>
+                    <span
+                      class="cv-block-cited"
+                      [class.is-cited]="rag.cited_positions.includes(i + 1)"
+                      >{{ rag.cited_positions.includes(i + 1) ? 'citado' : 'no citado' }}</span
+                    >
+                  </summary>
+                  <p
+                    *ngIf="
+                      block.authors_mention || block.authors_raw || block.year || block.doi_raw
+                    "
+                    class="cv-id"
+                  >
+                    {{ block.authors_mention ?? block.authors_raw
+                    }}<span *ngIf="block.year"> · {{ block.year }}</span
+                    ><span *ngIf="block.doi_raw" translate="no"> · {{ block.doi_raw }}</span>
+                  </p>
+                  <p class="cv-source-text whitespace-pre-line">{{ block.text }}</p>
+                  <button
+                    *ngIf="targetBlock === i + 1"
+                    type="button"
+                    class="cv-link cv-link-button"
+                    (click)="backToCitation()"
+                  >
+                    Volver a la cita
+                  </button>
+                </details>
               </li>
             </ol>
           </app-review-panel>
@@ -210,6 +239,18 @@
       </div>
     </div>
   </article>
+
+  <!-- Narrow screens stack the decision under the file: keep it one step away. -->
+  <div *ngIf="open" class="cv-case-jump">
+    <app-review-deadline
+      [status]="rc.status"
+      [expiresAt]="rc.expires_at"
+      [now]="now"
+    ></app-review-deadline>
+    <button type="button" class="cv-btn cv-btn-primary" (click)="goToResolution()">
+      Ir a la resolución
+    </button>
+  </div>
 
   <aside class="cv-case-aside">
     <ng-container *ngIf="rc.resolution">
@@ -252,7 +293,6 @@
       [caseType]="caseType"
       (resolved)="onResolved($event)"
       (stale)="onStale()"
-      (editing)="editing = $event"
     ></app-review-resolution-form>
   </aside>
 </div>

@@ -111,6 +111,11 @@ describe('ReviewExplanationComponent', () => {
     expect(unresolved.classList).toContain('cv-text-red');
   });
 
+  it('says «Ninguna» instead of a dash when there are no citations', () => {
+    const text = render({ ...base, case_type: 'rag', evidence: { sources: [] } });
+    expect(text.match(/Ninguna/g)?.length).toBe(2);
+  });
+
   it('says when the evidence was removed by retention', () => {
     expect(render({ ...base, evidence: null })).toContain('ya no se conserva');
   });

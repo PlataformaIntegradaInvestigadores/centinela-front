@@ -1,10 +1,17 @@
 import { Pipe, PipeTransform } from '@angular/core';
 
 const LOCALE = 'es-EC';
-const dateFormat = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'short', timeStyle: 'short' });
+const dateFormat = new Intl.DateTimeFormat(LOCALE, {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
 const numberFormat = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 3 });
 
-/** Date and time in the reviewer's locale; a dash when absent or invalid. */
+/** «21 dic 2026, 17:08» in the reviewer's time zone; a dash when absent or invalid. */
 @Pipe({ name: 'reviewDate' })
 export class ReviewDatePipe implements PipeTransform {
   transform(value: string | null | undefined): string {

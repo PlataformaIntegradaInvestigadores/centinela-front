@@ -1,4 +1,5 @@
 import { Component, Input, OnChanges, OnDestroy } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Subscription, catchError, forkJoin, map, of } from 'rxjs';
 import { ArticleService } from 'src/app/search-engine/domain/services/article.service';
 
@@ -6,7 +7,10 @@ export interface SourceText {
   articleId: string;
   title: string | null;
   abstract: string | null;
+  /** The corpus has no record with this identifier. */
   missing: boolean;
+  /** The lookup failed for another reason, so nothing is known about the source. */
+  failed?: boolean;
 }
 
 /**
@@ -28,6 +32,10 @@ export class ReviewSourcesComponent implements OnChanges, OnDestroy {
   constructor(private articles: ArticleService) {}
 
   ngOnChanges(): void {
+    this.load();
+  }
+
+  load(): void {
     this.request?.unsubscribe();
     this.sources = [];
     if (this.articleIds.length === 0) {
@@ -44,13 +52,20 @@ export class ReviewSourcesComponent implements OnChanges, OnDestroy {
             abstract: article.abstract || null,
             missing: false,
           })),
-          catchError(() => of({ articleId, title: null, abstract: null, missing: true })),
+          catchError((error: HttpErrorResponse) => {
+            const missing = error.status === 404;
+            return of({ articleId, title: null, abstract: null, missing, failed: !missing });
+          }),
         ),
       ),
     ).subscribe((sources) => {
       this.sources = sources;
       this.loading = false;
     });
+  }
+
+  get anyFailed(): boolean {
+    return this.sources.some((source) => source.failed);
   }
 
   ngOnDestroy(): void {

@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Observable, catchError, throwError } from 'rxjs';
+import { Observable, Subject, catchError, tap, throwError } from 'rxjs';
 import { environment } from 'src/environments/environment';
 import {
   DecisionExplanation,
@@ -19,6 +19,9 @@ import {
 @Injectable({ providedIn: 'root' })
 export class ReviewService {
   private readonly root = `${environment.apiGovernance}/review-cases`;
+
+  /** Emits after each recorded resolution, so counters of pending files can refresh. */
+  readonly resolved$ = new Subject<void>();
 
   constructor(private http: HttpClient) {}
 
@@ -60,7 +63,10 @@ export class ReviewService {
   resolve(caseId: string, request: ResolutionRequest): Observable<ResolutionResponse> {
     return this.http
       .post<ResolutionResponse>(`${this.root}/${encodeURIComponent(caseId)}/resolution`, request)
-      .pipe(catchError((error) => throwError(() => toGovernanceError(error))));
+      .pipe(
+        tap(() => this.resolved$.next()),
+        catchError((error) => throwError(() => toGovernanceError(error))),
+      );
   }
 }
 

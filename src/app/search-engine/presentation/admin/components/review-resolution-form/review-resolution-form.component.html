@@ -1,5 +1,5 @@
 <section class="cv-resolution" aria-labelledby="decision-title">
-  <h2 id="decision-title" class="cv-section-title">Resolución</h2>
+  <h2 id="decision-title" class="cv-section-title" tabindex="-1">Resolución</h2>
   <p class="cv-section-note">Es definitiva y queda registrada a nombre del rol administrador.</p>
 
   <fieldset [disabled]="confirming || submitting" style="margin-top: 1.25rem">
@@ -45,7 +45,7 @@
             border-top: 1px solid var(--cv-rule-soft);
           "
         >
-          <label class="cv-label" [for]="'question-' + i">Pregunta {{ i + 1 }}</label>
+          <label class="cv-label" [for]="'question-' + i">Pregunta {{ pair.n }}</label>
           <textarea
             class="cv-field cv-field-serif"
             style="margin-top: 0.25rem"
@@ -56,7 +56,7 @@
             autocomplete="off"
           ></textarea>
           <label class="cv-label" style="display: block; margin-top: 0.5rem" [for]="'answer-' + i"
-            >Respuesta {{ i + 1 }}</label
+            >Respuesta {{ pair.n }}</label
           >
           <textarea
             class="cv-field cv-field-serif"
@@ -64,21 +64,13 @@
             [id]="'answer-' + i"
             [name]="'answer-' + i"
             [(ngModel)]="pair.answer"
-            rows="4"
+            rows="6"
             autocomplete="off"
           ></textarea>
           <button
             type="button"
-            class="cv-link"
-            style="
-              margin-top: 0.375rem;
-              color: var(--cv-red);
-              background: none;
-              border: 0;
-              padding: 0;
-              font-size: 0.875rem;
-              cursor: pointer;
-            "
+            class="cv-link cv-link-button cv-text-red"
+            style="margin-top: 0.375rem"
             (click)="removePair(i)"
             [disabled]="pairs.length === 1"
           >
@@ -114,7 +106,7 @@
           class="cv-field cv-field-serif"
           style="margin-top: 0.375rem"
           [(ngModel)]="answerText"
-          rows="10"
+          rows="14"
           autocomplete="off"
         ></textarea>
         <p
@@ -125,8 +117,87 @@
         >
           Sigue citando posiciones sin bloque: {{ uncitedPositions.join(', ') }}.
         </p>
+        <p
+          *ngIf="unnumberedCitation"
+          class="cv-notice cv-notice-amber"
+          style="margin-top: 0.5rem"
+          role="status"
+        >
+          Quedan citas «[n]» sin número. Escribe la posición del bloque o quítalas.
+        </p>
       </ng-container>
+
+      <button
+        *ngIf="edited"
+        type="button"
+        class="cv-link cv-link-button"
+        style="margin-top: 0.75rem"
+        (click)="restoreAnswer()"
+      >
+        Restaurar el texto original
+      </button>
     </div>
+
+    <details *ngIf="marks.length" class="cv-rubric">
+      <summary>
+        Etiquetas de la rúbrica
+        <span class="cv-label cv-num">{{ marked }} de {{ marks.length }}</span>
+      </summary>
+      <p class="cv-label">
+        Ayuda opcional para redactar: solo se guarda el texto que pases a la justificación. En
+        «Afirmaciones», elige la etiqueta más grave.
+      </p>
+      <div
+        *ngFor="let mark of marks; let i = index"
+        class="cv-rubric-unit"
+        role="group"
+        [attr.aria-label]="unit + ' ' + (i + 1)"
+      >
+        <p class="cv-num">{{ unit }} {{ i + 1 }}</p>
+        <label class="cv-label" [for]="'claim-' + i">Afirmaciones</label>
+        <select class="cv-field" [id]="'claim-' + i" [name]="'claim-' + i" [(ngModel)]="mark.claim">
+          <option value="">Sin etiquetar</option>
+          <option *ngFor="let label of claimLabels" [value]="label[0]">
+            {{ label[0] }} · {{ label[1] }}
+          </option>
+        </select>
+        <ng-container *ngIf="caseType === 'qa'">
+          <label class="cv-label" [for]="'relevance-' + i">Pregunta</label>
+          <select
+            class="cv-field"
+            [id]="'relevance-' + i"
+            [name]="'relevance-' + i"
+            [(ngModel)]="mark.question"
+          >
+            <option value="">Sin etiquetar</option>
+            <option *ngFor="let label of questionLabels" [value]="label[0]">
+              {{ label[0] }} · {{ label[1] }}
+            </option>
+          </select>
+        </ng-container>
+        <label class="cv-label" [for]="'defect-' + i">Defecto grave</label>
+        <select
+          class="cv-field"
+          [id]="'defect-' + i"
+          [name]="'defect-' + i"
+          [(ngModel)]="mark.defect"
+        >
+          <option value="">Ninguno</option>
+          <option *ngFor="let label of defectLabels" [value]="label[0]">
+            {{ label[0] }} · {{ label[1] }}
+          </option>
+        </select>
+      </div>
+      <button
+        type="button"
+        class="cv-btn cv-btn-quiet cv-btn-block"
+        style="margin-top: 0.875rem"
+        (click)="insertLabels()"
+        [disabled]="!labelsText"
+      >
+        Pasar a la justificación
+      </button>
+    </details>
 
     <div style="margin-top: 1.25rem">
       <label for="justification" style="font-weight: 600">

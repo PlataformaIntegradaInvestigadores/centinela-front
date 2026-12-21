@@ -159,6 +159,28 @@ const cases = [
     },
   },
   {
+    case_id: 'rag-0002-cita-sin-numero',
+    assessment_id: randomUUID(),
+    created_at: iso(now - 2 * HOUR),
+    expires_at: iso(now + 22 * HOUR),
+    policy: { policy_id: 'rag-ask-review', version: 'draft-1' },
+    reason_codes: ['RAG_REVIEW_REQUIRED'],
+    rag: {
+      query: '¿Qué frena la reutilización de datos?',
+      answer_text:
+        'La barrera más citada es la falta de metadatos descriptivos [1].\n\nOtros trabajos describen barreras parecidas [n].',
+      blocks: ['SYN-A01', 'SYN-A02', 'SYN-A03', 'SYN-A01', 'SYN-A02', 'SYN-A03'].map((id) => ({
+        cite_id: id,
+        title: articles[id].title,
+        authors_mention: 'Autoría sintética',
+        year: 2025,
+        text: Array(6).fill(articles[id].abstract).join(' '),
+      })),
+      cited_positions: [1],
+      unresolved_positions: [],
+    },
+  },
+  {
     case_id: 'qa-0003-vencido',
     assessment_id: randomUUID(),
     created_at: iso(now - 30 * HOUR),
@@ -169,6 +191,22 @@ const cases = [
     source_article_ids: ['SYN-A03'],
   },
 ];
+
+// «Estado del sistema», the first page after signing in.
+const SYSTEM_STATE = {
+  '/api/search/v1/dashboard/information/get_authors_comparator/': {
+    total_authors: 200,
+    authors_no_updated: 30,
+  },
+  '/api/search/v1/dashboard/information/get_articles_comparator/': {
+    total_centinela: 450,
+    total_scopus: null,
+    scopus_unavailable: 'missing_api_key',
+  },
+  '/api/search/v1/dashboard/information/tfidf_model_corpus/': { model: true, corpus: false },
+  '/api/search/v1/dashboard/country/get_last_years/': [{ year: 2026 }],
+  '/api/search/v1/dashboard/country/get_acumulated/': { author: 180 },
+};
 
 const resolutions = new Map();
 
@@ -373,6 +411,7 @@ createServer(async (req, res) => {
       ? send(res, 200, { scopus_id: article[1], citations: 0, ...found })
       : send(res, 404, { detail: 'Not found' });
   }
+  if (req.method === 'GET' && path in SYSTEM_STATE) return send(res, 200, SYSTEM_STATE[path]);
   const explanation = path.match(/^\/api\/governance\/assessments\/([^/]+)\/explanation$/);
   if (req.method === 'GET' && explanation) {
     const token = req.headers['x-admin-token'];
