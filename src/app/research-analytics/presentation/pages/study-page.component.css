@@ -1,6 +1,6 @@
 .topic-control {
   display: flex;
-  align-items: end;
+  align-items: flex-end;
   gap: 1rem;
   justify-content: space-between;
   flex-wrap: wrap;
@@ -74,15 +74,59 @@
 .legend i.reference {
   border-top: 3px dotted #536476;
 }
-.point-read,
 .forecast-read {
   padding: 0.6rem 0.9rem;
   border-left: 3px solid #1e3c8b;
   background: #f0f4fc;
 }
 .forecast-read {
-  border-color: #a94d12;
+  border-color: var(--amber);
   background: #fff5e8;
+}
+.year-controls {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  margin-bottom: 1rem;
+}
+.year-controls button {
+  min-height: 44px;
+}
+.year-tooltip-track {
+  position: relative;
+  min-height: 4.75rem;
+  display: grid;
+  align-items: center;
+}
+.year-tooltip {
+  position: relative;
+  width: min(20rem, 100%);
+  left: clamp(min(10rem, 50%), var(--year-position), max(50%, 100% - 10rem));
+  transform: translateX(-50%);
+  padding: 0.5rem 0.8rem;
+  border-radius: 0.55rem;
+  color: white;
+  background: var(--blue-deep);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9rem;
+}
+.year-tooltip strong,
+.year-tooltip span {
+  display: block;
+}
+.year-guide {
+  stroke: var(--blue);
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+}
+.observed-dot {
+  fill: var(--blue);
+}
+.year-band {
+  fill: transparent;
+  cursor: crosshair;
+  touch-action: manipulation;
 }
 .score-grid {
   display: grid;

@@ -39,6 +39,7 @@ export interface DescriptorPage {
 }
 
 export interface CorpusSummary {
+  release_id?: string;
   status: 'ready_for_development' | 'ready_for_research_preparation';
   training: string;
   diagnostics: {

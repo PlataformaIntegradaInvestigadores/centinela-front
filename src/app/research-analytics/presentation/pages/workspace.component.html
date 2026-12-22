@@ -18,9 +18,7 @@
       <a
         *ngFor="let item of nav"
         [routerLink]="['/research-analytics', item.path]"
-        [queryParams]="
-          item.path === 'documents' ? {} : { release: route.snapshot.queryParamMap.get('release') }
-        "
+        [queryParams]="{ release: route.snapshot.queryParamMap.get('release') }"
         [attr.aria-current]="item.sections.includes((current | async) || '') ? 'page' : null"
         ><i [class]="'fa-solid fa-' + item.icon" aria-hidden="true"></i>{{ item.title }}</a
       >

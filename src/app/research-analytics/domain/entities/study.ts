@@ -40,7 +40,15 @@ export interface PairedErrors {
   rmse_difference: number;
 }
 
+export type AlternativeForecast = 'mean3' | 'drift3';
+export interface AlternativeExplanation {
+  counts: { year: number; count: number }[];
+  estimates: Record<AlternativeForecast, number>;
+}
+
 export interface ForecastPartition {
+  alternative_by_topic?: Record<string, Record<AlternativeForecast, ErrorMetrics>>;
+  alternative_metrics?: Record<'mean3' | 'drift3', ErrorMetrics>;
   start_year: number;
   end_year: number;
   overall: PairedErrors;
@@ -57,6 +65,7 @@ export interface ResearchStudy {
       model_id: string;
       topics: number;
       npmi: number;
+      common_npmi?: number;
       diversity: number;
       coverage: number;
       documents: number;
@@ -82,11 +91,13 @@ export interface ResearchStudy {
     rationale: string;
   };
   topic_model_id: string;
-  topics: { topic_id: string; terms: string[]; npmi: number }[];
+  topics: { topic_id: string; terms: string[]; npmi: number; label?: string; scope?: string }[];
   topic_quality_train: { mean_npmi: number; term_diversity: number };
   topic_quality_test: { mean_npmi: number; term_diversity: number };
   series: Record<string, AnnualPoint[]>;
   forecast_comparison?: {
+    alternative_projections?: Record<string, Record<AlternativeForecast, number>>;
+    alternative_explanations?: Record<string, Record<string, AlternativeExplanation>>;
     validation: ForecastPartition;
     diagnostic: ForecastPartition;
     last_observed_year: number;

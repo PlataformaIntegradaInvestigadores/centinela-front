@@ -23,7 +23,7 @@
     ><div class="ra-overview-grid">
       <section class="ra-hero">
         <h2>Producción por año</h2>
-        <p>Documentos preparados en el periodo del estudio</p>
+        <p>Artículos analizados en el periodo del estudio</p>
         <strong class="ra-hero-number">{{ s.preparation.included | number }}</strong>
         <figure *ngIf="years.length">
           <div class="ra-columns" aria-hidden="true">
@@ -63,14 +63,14 @@
         </details>
       </section>
       <section class="ra-scope">
-        <h2>Alcance del estudio</h2>
+        <h2>Qué abarca el estudio</h2>
         <dl>
           <div>
             <dt>Artículos de origen</dt>
             <dd>{{ s.source_articles | number }}</dd>
           </div>
           <div>
-            <dt>Temas identificados</dt>
+            <dt>Temas de esta versión</dt>
             <dd>{{ s.topics.length }}</dd>
           </div>
           <div>
@@ -108,7 +108,7 @@
           [queryParams]="{ release: s.storage_lineage?.release_id, topic: t.topic_id }"
           ><span>{{ label(t) }}</span
           ><span class="ra-meter" aria-hidden="true"
-            ><i [style.width.%]="(100 * t.count) / (rows[0]?.count || 1)"></i></span
+            ><i [style.width.%]="(100 * t.count) / (rows[0].count || 1)"></i></span
           ><strong>{{ t.count | number }}</strong
           ><i class="fa-solid fa-chevron-right" aria-hidden="true"></i
         ></a>
