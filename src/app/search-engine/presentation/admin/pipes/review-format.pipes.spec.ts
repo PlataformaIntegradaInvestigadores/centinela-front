@@ -5,7 +5,9 @@ describe('review format pipes', () => {
   const number = new ReviewNumberPipe();
 
   it('formats a date with the locale and shows a dash when missing', () => {
-    expect(date.transform('2026-12-01T10:00:00Z')).toMatch(/\d{1,2}\/\d{1,2}\/\d{2,4}/);
+    const local = new Date(2026, 11, 21, 17, 8).toISOString();
+    expect(date.transform(local)).toMatch(/^21 dic\.? 2026, 17:08$/);
+    expect(date.transform(new Date(2026, 11, 21, 0, 5).toISOString())).toContain('00:05');
     expect(date.transform(null)).toBe('—');
     expect(date.transform('not a date')).toBe('—');
   });

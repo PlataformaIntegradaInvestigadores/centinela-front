@@ -6,6 +6,7 @@ import { HttpClientTestingModule, HttpTestingController } from '@angular/common/
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { RouterTestingModule } from '@angular/router/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { ReviewService } from 'src/app/search-engine/domain/services/review.service';
 
 describe('SidebarDashboardComponent', () => {
   let component: SidebarDashboardComponent;
@@ -37,6 +38,19 @@ describe('SidebarDashboardComponent', () => {
       .expectOne((r) => r.url === '/api/governance/review-cases/')
       .flush({ detail: 'Not Found' }, { status: 404, statusText: 'NF' });
     expect(component.pending).toBeNull();
+  });
+
+  it('counts again after a resolution and says when there are more pages', () => {
+    const http = TestBed.inject(HttpTestingController);
+    const list = () => http.expectOne((r) => r.url === '/api/governance/review-cases/');
+    list().flush({ items: [{}, {}], next_cursor: null });
+    TestBed.inject(ReviewService).resolved$.next();
+    list().flush({ items: [{}], next_cursor: 'c' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.cv-nav-count').textContent).toBe('1+');
+    fixture.destroy();
+    TestBed.inject(ReviewService).resolved$.next();
+    http.expectNone((r) => r.url === '/api/governance/review-cases/');
   });
 
   it('shows the moderation queue as an admin section', () => {

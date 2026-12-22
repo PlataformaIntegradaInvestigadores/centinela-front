@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit } from '@angular/core';
 import {
   ArticleComparator,
@@ -6,6 +7,15 @@ import {
 } from 'src/app/search-engine/domain/entities/author.comparator.interface';
 import { DashboardAdminService } from 'src/app/search-engine/domain/services/dashboard-admin.service';
 import { UpdateCentinelaService } from 'src/app/search-engine/domain/services/update-centinela.service';
+
+/** What failed, in the service's words when it gives any. */
+function failure(error: HttpErrorResponse, fallback: string): Status {
+  if (error.status === 0) {
+    return { success: false, message: 'Sin conexión con el servidor. Inténtalo más tarde.' };
+  }
+  const body = error.error;
+  return { success: false, message: body?.message || body?.detail || body?.error || fallback };
+}
 
 @Component({
   selector: 'app-main-content',
@@ -58,29 +68,7 @@ export class MainContentComponent implements OnInit {
         this.loadingAuthorsComparator = false;
       },
       error: (error) => {
-        if (error.status === 0) {
-          this.generalStatus = {
-            success: false,
-            message: 'Unable to connect to the server. Please try again later.',
-          };
-        } else if (error.status === 400) {
-          if (error.error && error.error.message) {
-            this.generalStatus = {
-              success: false,
-              message: error.error.message,
-            };
-          } else {
-            this.generalStatus = {
-              success: false,
-              message: 'Error getting author comparator',
-            };
-          }
-        } else {
-          this.generalStatus = {
-            success: false,
-            message: 'Error getting author comparator',
-          };
-        }
+        this.generalStatus = failure(error, 'No se pudo obtener el estado de los autores.');
         this.loadingAuthorsComparator = false;
         this.authorComparator = { authors_no_updated: 0, total_authors: 0 };
       },
@@ -96,29 +84,7 @@ export class MainContentComponent implements OnInit {
         this.loadingArticleComparator = false;
       },
       error: (error) => {
-        if (error.status === 0) {
-          this.generalStatus = {
-            success: false,
-            message: 'Unable to connect to the server. Please try again later.',
-          };
-        } else if (error.status === 400) {
-          if (error.error && error.error.message) {
-            this.generalStatus = {
-              success: false,
-              message: error.error.message,
-            };
-          } else {
-            this.generalStatus = {
-              success: false,
-              message: 'Error getting article comparator',
-            };
-          }
-        } else {
-          this.generalStatus = {
-            success: false,
-            message: 'Error getting article comparator',
-          };
-        }
+        this.generalStatus = failure(error, 'No se pudo obtener el estado de los artículos.');
         this.loadingArticleComparator = false;
         this.articleComparator = { total_centinela: 0, total_scopus: 0 };
       },
@@ -172,29 +138,7 @@ export class MainContentComponent implements OnInit {
         this.existsCorpus = data.corpus;
       },
       error: (error) => {
-        if (error.status === 0) {
-          this.generalStatus = {
-            success: false,
-            message: 'Unable to connect to the server. Please try again later.',
-          };
-        } else if (error.status === 400) {
-          if (error.error && error.error.message) {
-            this.generalStatus = {
-              success: false,
-              message: error.error.message,
-            };
-          } else {
-            this.generalStatus = {
-              success: false,
-              message: 'Error getting model corpus observer',
-            };
-          }
-        } else {
-          this.generalStatus = {
-            success: false,
-            message: 'Error getting model corpus observer',
-          };
-        }
+        this.generalStatus = failure(error, 'No se pudo comprobar el modelo ni el corpus.');
       },
     });
   }
@@ -203,40 +147,13 @@ export class MainContentComponent implements OnInit {
     this.loadingCorpus = true;
     this.dashboardAdminService.generateCorpus().subscribe({
       next: (data) => {
-        this.corpusStatus = data;
-        this.corpusStatus.message = 'Corpus generated successfully';
+        this.corpusStatus = { ...data, message: 'Corpus generado.' };
         this.getModelCorpusObserver();
         this.loadingCorpus = false;
       },
       error: (error) => {
-        if (error.status === 0) {
-          this.corpusStatus = {
-            success: false,
-            message: 'Unable to connect to the server. Please try again later.',
-          };
-        } else if (error.status === 400) {
-          if (error.error && error.error.message) {
-            this.generalStatus = {
-              success: false,
-              message: error.error.message,
-            };
-          } else {
-            this.corpusStatus = {
-              success: false,
-              message: 'Error generating corpus',
-            };
-          }
-        } else {
-          this.corpusStatus = {
-            success: false,
-            message: error.error.detail,
-          };
-        }
-
+        this.corpusStatus = failure(error, 'No se pudo generar el corpus.');
         this.loadingCorpus = false;
-      },
-      complete: () => {
-        console.log('Request complete');
       },
     });
   }
@@ -245,39 +162,14 @@ export class MainContentComponent implements OnInit {
     this.loadingModel = true;
     this.dashboardAdminService.generateModel().subscribe({
       next: (data) => {
-        this.modelStatus = data;
-        this.modelStatus.message = 'Model generated successfully';
+        this.modelStatus = { ...data, message: 'Modelo generado.' };
         this.getModelCorpusObserver();
         this.loadingModel = false;
       },
       error: (error) => {
-        if (error.status === 0) {
-          this.modelStatus = {
-            success: false,
-            message: 'Unable to connect to the server. Please try again later.',
-          };
-        } else if (error.status === 400) {
-          if (error.error && error.error.message) {
-            this.modelStatus = {
-              success: false,
-              message: error.error.message,
-            };
-          } else {
-            this.modelStatus = {
-              success: false,
-              message: 'Error generating model',
-            };
-          }
-        } else {
-          this.modelStatus = {
-            success: false,
-            message: error.error.detail,
-          };
-          this.loadingModel = false;
-        }
+        this.modelStatus = failure(error, 'No se pudo generar el modelo.');
         this.loadingModel = false;
       },
-      complete: () => {},
     });
   }
 
@@ -290,34 +182,7 @@ export class MainContentComponent implements OnInit {
         this.loadingAuthors = false;
       },
       error: (error) => {
-        if (error.status === 0) {
-          this.updateAuthorStatus = {
-            success: false,
-            message: 'Unable to connect to the server. Please try again later.',
-          };
-        } else if (error.status === 400) {
-          if (error.error && error.error.message) {
-            this.updateAuthorStatus = {
-              success: false,
-              message: error.error.message,
-            };
-          } else {
-            this.updateAuthorStatus = {
-              success: false,
-              message: 'Error getting article comparator',
-            };
-          }
-        } else if (error.status === 405) {
-          this.updateAuthorStatus = {
-            success: false,
-            message: error.statusText,
-          };
-        } else {
-          this.updateAuthorStatus = {
-            success: false,
-            message: error.error.message,
-          };
-        }
+        this.updateAuthorStatus = failure(error, 'No se pudieron actualizar los autores.');
         this.loadingAuthors = false;
       },
     });
@@ -332,51 +197,32 @@ export class MainContentComponent implements OnInit {
         this.loadingArticles = false;
       },
       error: (error) => {
-        if (error.status === 0) {
-          this.updateArticleStatus = {
-            success: false,
-            message: 'Unable to connect to the server. Please try again later.',
-          };
-        } else if (error.status === 400) {
-          if (error.error && error.error.message) {
-            this.updateArticleStatus = {
-              success: false,
-              message: error.error.message,
-            };
-          } else {
-            this.updateArticleStatus = {
-              success: false,
-              message: error.error.message,
-            };
-          }
-        } else if (error.status === 405) {
-          console.log(error.statusText);
-          this.updateArticleStatus = {
-            success: false,
-            message: error.statusText,
-          };
-        } else {
-          this.updateArticleStatus = {
-            success: false,
-            message: error.error.message,
-          };
-        }
+        this.updateArticleStatus = failure(error, 'No se pudieron actualizar los artículos.');
         this.loadingArticles = false;
       },
     });
   }
 
   getNoSqlDbYears() {
-    this.dashboardAdminService.getNoSqlDbYears().subscribe((data) => {
-      const yearOptions = data.map((item) => item.year);
-      this.lastYearInfoNoSqlDB = yearOptions[yearOptions.length - 1];
-      this.getNoSqlInfo();
+    this.dashboardAdminService.getNoSqlDbYears().subscribe({
+      next: (data) => {
+        if (data.length) {
+          this.lastYearInfoNoSqlDB = data[data.length - 1].year;
+          this.getNoSqlInfo();
+        }
+      },
+      error: (error) => {
+        this.generalStatus = failure(error, 'No se pudo consultar la base de analítica.');
+      },
     });
   }
 
   getNoSqlInfo() {
-    this.dashboardAdminService.getNoSqlDbCounts(this.lastYearInfoNoSqlDB).subscribe((data) => {
-      this.authorsNumberNoSqlDb = data.author;
+    this.dashboardAdminService.getNoSqlDbCounts(this.lastYearInfoNoSqlDB).subscribe({
+      next: (data) => (this.authorsNumberNoSqlDb = data.author),
+      error: (error) => {
+        this.generalStatus = failure(error, 'No se pudo consultar la base de analítica.');
+      },
     });
   }
 
@@ -389,8 +235,9 @@ export class MainContentComponent implements OnInit {
         this.populating = false;
       },
       error: (error) => {
-        this.messageNoSqlDb = error.error.error;
+        this.messageNoSqlDb = failure(error, 'No se pudo actualizar la base.').message;
         this.isErrorUpdatingNoSqlDb = true;
+        this.populating = false;
       },
     });
   }

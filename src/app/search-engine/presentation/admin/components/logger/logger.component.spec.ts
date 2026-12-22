@@ -31,9 +31,7 @@ describe('LoggerComponent', () => {
 
   describe('fetchLogs', () => {
     it('populates logs, totalLogs and computes totalPages', () => {
-      logServiceSpy.getLogs.and.returnValue(
-        of({ logs: ['a', 'b'], total_lines: 25 }),
-      );
+      logServiceSpy.getLogs.and.returnValue(of({ logs: ['a', 'b'], total_lines: 25 }));
       component.linesPerPage = 10;
       component.fetchLogs();
       expect(component.logs).toEqual(['a', 'b']);
@@ -41,10 +39,20 @@ describe('LoggerComponent', () => {
       expect(component.totalPages).toBe(3);
     });
 
-    it('logs the error and does not throw on failure', () => {
-      spyOn(console, 'log');
+    it('says that it failed and clears the notice on the next success', () => {
       logServiceSpy.getLogs.and.returnValue(throwError(() => new Error('boom')));
-      expect(() => component.fetchLogs()).not.toThrow();
+      component.fetchLogs();
+      expect(component.failed).toBeTrue();
+      logServiceSpy.getLogs.and.returnValue(of({ logs: [], total_lines: 0 }));
+      component.fetchLogs();
+      expect(component.failed).toBeFalse();
+    });
+
+    it('starts at the first page when the filters change', () => {
+      component.currentPage = 4;
+      component.keyword = 'x';
+      component.filter();
+      expect(logServiceSpy.getLogs).toHaveBeenCalledWith(1, 10, '', '', '', 'x');
     });
   });
 

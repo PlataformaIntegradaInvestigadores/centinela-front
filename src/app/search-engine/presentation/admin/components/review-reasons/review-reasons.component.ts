@@ -1,5 +1,9 @@
 import { Component, Input } from '@angular/core';
-import { reasonLabel } from 'src/app/search-engine/domain/entities/review-rules';
+import {
+  HELD_BY_POLICY_ONLY,
+  heldByPolicyOnly,
+  reasonLabel,
+} from 'src/app/search-engine/domain/entities/review-rules';
 
 /** Why the governance held an output: the plain reason first, the policy code beside it. */
 @Component({
@@ -14,5 +18,8 @@ import { reasonLabel } from 'src/app/search-engine/domain/entities/review-rules'
 export class ReviewReasonsComponent {
   @Input({ required: true }) codes: string[] = [];
   @Input() showCodes = false;
-  readonly label = reasonLabel;
+
+  label(code: string): string {
+    return heldByPolicyOnly(this.codes) ? HELD_BY_POLICY_ONLY : reasonLabel(code);
+  }
 }

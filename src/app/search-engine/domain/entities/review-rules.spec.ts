@@ -1,4 +1,7 @@
 import {
+  RubricMark,
+  answerParagraphs,
+  heldByPolicyOnly,
   justificationHint,
   metricLabel,
   selectionLabel,
@@ -7,6 +10,9 @@ import {
   errorMessage,
   justificationRequired,
   reasonLabel,
+  rubricLabels,
+  rubricMarks,
+  rubricSummary,
   timeLeft,
 } from './review-rules';
 import { ReviewCase, caseTypeOf } from './review.interface';
@@ -57,6 +63,46 @@ describe('review rules', () => {
   it('labels known reason codes and keeps unknown ones', () => {
     expect(reasonLabel('PARTIAL_GENERATION')).toContain('parcial');
     expect(reasonLabel('NEW_CODE')).toBe('NEW_CODE');
+  });
+
+  it('tells a policy hold from a defect', () => {
+    expect(heldByPolicyOnly(['HUMAN_REVIEW_REQUIRED'])).toBeTrue();
+    expect(heldByPolicyOnly(['RAG_REVIEW_REQUIRED'])).toBeTrue();
+    expect(heldByPolicyOnly(['HUMAN_REVIEW_REQUIRED', 'PARTIAL_GENERATION'])).toBeFalse();
+    expect(heldByPolicyOnly(['NEW_CODE'])).toBeFalse();
+    expect(heldByPolicyOnly([])).toBeFalse();
+  });
+
+  it('splits an answer into the paragraphs the rubric numbers', () => {
+    expect(answerParagraphs('Uno\nsigue.\n\n \n\nDos.')).toEqual(['Uno\nsigue.', 'Dos.']);
+  });
+
+  it('words the rubric labels with the defects first', () => {
+    const mark = (claim = '', question = '', defect = ''): RubricMark => ({
+      claim,
+      question,
+      defect,
+    });
+    expect(rubricSummary('qa', [mark('R', 'Q1'), mark('N', '', 'G1'), mark('R')])).toBe(
+      'G1 en el par 2 (fabricación). N en el par 2 (no respaldada). ' +
+        'R en los pares 1 y 3 (respaldada). Q1 en el par 1 (pregunta pertinente).',
+    );
+    expect(rubricSummary('rag', [mark('P'), mark('P')])).toBe('P en los párrafos 1 y 2 (parcial).');
+    expect(rubricSummary('rag', [mark()])).toBe('');
+  });
+
+  it('turns marks into stored labels and back, leaving out unlabelled units', () => {
+    const marks: RubricMark[] = [
+      { claim: 'R', question: 'Q1', defect: '' },
+      { claim: '', question: '', defect: '' },
+      { claim: '', question: '', defect: 'G1' },
+    ];
+    const labels = rubricLabels(marks);
+    expect(labels).toEqual([
+      { position: 1, claim: 'R', question: 'Q1', defect: null },
+      { position: 3, claim: null, question: null, defect: 'G1' },
+    ]);
+    expect(rubricSummary('qa', rubricMarks(labels))).toBe(rubricSummary('qa', marks));
   });
 
   it('explains known errors and reports the status of unknown ones', () => {
