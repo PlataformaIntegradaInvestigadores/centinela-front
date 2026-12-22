@@ -41,12 +41,12 @@ export interface TopicTerm {
   article_count: number;
   denominator: number;
   share: number;
-  nmf_weight: number;
+  nmf_weight?: number;
 }
 export interface TopicTerms {
   release_id: string;
   model_id: string;
-  topic_id: string;
+  topic_id: string | null;
   denominator: number;
   items: TopicTerm[];
 }
@@ -76,15 +76,16 @@ export class TopicMapService {
   ) {
     let params = this.topicFilters(map, topic, start, end)
       .set('offset', offset)
-      .set('limit', all ? 20 : 5)
-      .set('representative', 'true');
+      .set('limit', all || !topic ? 20 : 5)
+      .set('representative', !!topic && !all);
     if (term) params = params.set('term', term);
     return this.http.get<TopicDocuments>(`${environment.apiAnalytics}/topic-map/documents`, {
       params,
     });
   }
   private topicFilters(map: TopicMap, topic: string, start: string, end: string) {
-    return this.filters(start, end).set('release_id', map.release_id).set('topic_id', topic);
+    const params = this.filters(start, end).set('release_id', map.release_id);
+    return topic ? params.set('topic_id', topic) : params;
   }
   private filters(start: string, end: string) {
     let p = new HttpParams();
