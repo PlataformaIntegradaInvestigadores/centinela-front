@@ -17,6 +17,7 @@ export class LoggerComponent implements OnInit {
   startDate: string = '';
   endDate: string = '';
   keyword: string = '';
+  failed = false;
 
   constructor(private logService: LogService) {}
 
@@ -34,17 +35,21 @@ export class LoggerComponent implements OnInit {
         this.endDate,
         this.keyword,
       )
-      .subscribe(
-        (response) => {
-          console.log(response);
+      .subscribe({
+        next: (response) => {
+          this.failed = false;
           this.logs = response.logs;
           this.totalLogs = response.total_lines;
           this.totalPages = Math.ceil(this.totalLogs / this.linesPerPage);
         },
-        (error) => {
-          console.log(error);
-        },
-      );
+        error: () => (this.failed = true),
+      });
+  }
+
+  /** New filters start at the first page: the current one may not exist in their results. */
+  filter(): void {
+    this.currentPage = 1;
+    this.fetchLogs();
   }
 
   prevPage(): void {

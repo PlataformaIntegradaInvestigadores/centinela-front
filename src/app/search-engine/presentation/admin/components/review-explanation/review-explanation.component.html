@@ -58,7 +58,7 @@
         <dt>Pares generados</dt>
         <dd>{{ ev.pair_count | reviewNumber }}</dd>
         <dt>Fuentes con identificador</dt>
-        <dd translate="no">{{ (ev.source_article_ids ?? []).join(', ') || '—' }}</dd>
+        <dd translate="no">{{ (ev.source_article_ids ?? []).join(', ') || 'Ninguna' }}</dd>
       </dl>
       <p *ngIf="ex.case_type === 'qa'" class="cv-label" style="margin-top: 0.5rem">
         Las fuentes son de toda la respuesta; el registro no las atribuye a cada par.
@@ -95,10 +95,10 @@
       <ng-container *ngIf="ex.case_type === 'rag'">
         <dl class="cv-kv">
           <dt>Citas con bloque</dt>
-          <dd>{{ (ev.cited_positions ?? []).join(', ') || '—' }}</dd>
+          <dd>{{ (ev.cited_positions ?? []).join(', ') || 'Ninguna' }}</dd>
           <dt>Citas sin bloque</dt>
           <dd [class.cv-text-red]="!!ev.unresolved_positions?.length">
-            {{ (ev.unresolved_positions ?? []).join(', ') || '—' }}
+            {{ (ev.unresolved_positions ?? []).join(', ') || 'Ninguna' }}
           </dd>
         </dl>
         <ol style="margin-top: 0.75rem">

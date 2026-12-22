@@ -76,7 +76,7 @@ describe('MainContentComponent', () => {
         throwError(() => ({ status: 0 })),
       );
       component.getAuthorComparator();
-      expect(component.generalStatus?.message).toContain('Unable to connect');
+      expect(component.generalStatus?.message).toContain('Sin conexión');
       expect(component.authorComparator).toEqual({ authors_no_updated: 0, total_authors: 0 });
     });
 
@@ -93,7 +93,7 @@ describe('MainContentComponent', () => {
         throwError(() => ({ status: 400, error: {} })),
       );
       component.getAuthorComparator();
-      expect(component.generalStatus?.message).toBe('Error getting author comparator');
+      expect(component.generalStatus?.message).toBe('No se pudo obtener el estado de los autores.');
     });
 
     it('uses a default message for any other status', () => {
@@ -101,7 +101,7 @@ describe('MainContentComponent', () => {
         throwError(() => ({ status: 500 })),
       );
       component.getAuthorComparator();
-      expect(component.generalStatus?.message).toBe('Error getting author comparator');
+      expect(component.generalStatus?.message).toBe('No se pudo obtener el estado de los autores.');
     });
   });
 
@@ -119,7 +119,7 @@ describe('MainContentComponent', () => {
         throwError(() => ({ status: 0 })),
       );
       component.getArticlesComparator();
-      expect(component.generalStatus?.message).toContain('Unable to connect');
+      expect(component.generalStatus?.message).toContain('Sin conexión');
     });
 
     it('uses the server error message for status 400 with a message', () => {
@@ -135,7 +135,9 @@ describe('MainContentComponent', () => {
         throwError(() => ({ status: 400, error: {} })),
       );
       component.getArticlesComparator();
-      expect(component.generalStatus?.message).toBe('Error getting article comparator');
+      expect(component.generalStatus?.message).toBe(
+        'No se pudo obtener el estado de los artículos.',
+      );
     });
 
     it('uses a default message for any other status', () => {
@@ -143,7 +145,9 @@ describe('MainContentComponent', () => {
         throwError(() => ({ status: 500 })),
       );
       component.getArticlesComparator();
-      expect(component.generalStatus?.message).toBe('Error getting article comparator');
+      expect(component.generalStatus?.message).toBe(
+        'No se pudo obtener el estado de los artículos.',
+      );
     });
   });
 
@@ -208,7 +212,7 @@ describe('MainContentComponent', () => {
         throwError(() => ({ status: 0 })),
       );
       component.getModelCorpusObserver();
-      expect(component.generalStatus?.message).toContain('Unable to connect');
+      expect(component.generalStatus?.message).toContain('Sin conexión');
     });
 
     it('uses the server error message for status 400 with a message', () => {
@@ -224,7 +228,7 @@ describe('MainContentComponent', () => {
         throwError(() => ({ status: 400, error: {} })),
       );
       component.getModelCorpusObserver();
-      expect(component.generalStatus?.message).toBe('Error getting model corpus observer');
+      expect(component.generalStatus?.message).toBe('No se pudo comprobar el modelo ni el corpus.');
     });
 
     it('uses a default message for any other status', () => {
@@ -232,7 +236,7 @@ describe('MainContentComponent', () => {
         throwError(() => ({ status: 500 })),
       );
       component.getModelCorpusObserver();
-      expect(component.generalStatus?.message).toBe('Error getting model corpus observer');
+      expect(component.generalStatus?.message).toBe('No se pudo comprobar el modelo ni el corpus.');
     });
   });
 
@@ -241,7 +245,7 @@ describe('MainContentComponent', () => {
       spyOn(component, 'getModelCorpusObserver');
       dashboardAdminServiceSpy.generateCorpus.and.returnValue(of({ success: true, message: '' }));
       component.generateCorpus();
-      expect(component.corpusStatus?.message).toBe('Corpus generated successfully');
+      expect(component.corpusStatus?.message).toBe('Corpus generado.');
       expect(component.getModelCorpusObserver).toHaveBeenCalled();
       expect(component.loadingCorpus).toBeFalse();
     });
@@ -249,16 +253,16 @@ describe('MainContentComponent', () => {
     it('sets a connection error message for status 0', () => {
       dashboardAdminServiceSpy.generateCorpus.and.returnValue(throwError(() => ({ status: 0 })));
       component.generateCorpus();
-      expect(component.corpusStatus?.message).toContain('Unable to connect');
+      expect(component.corpusStatus?.message).toContain('Sin conexión');
       expect(component.loadingCorpus).toBeFalse();
     });
 
-    it('sets generalStatus for status 400 with a message', () => {
+    it('uses the server error message for status 400 with a message', () => {
       dashboardAdminServiceSpy.generateCorpus.and.returnValue(
         throwError(() => ({ status: 400, error: { message: 'bad' } })),
       );
       component.generateCorpus();
-      expect(component.generalStatus?.message).toBe('bad');
+      expect(component.corpusStatus?.message).toBe('bad');
     });
 
     it('sets corpusStatus default message for status 400 without a message', () => {
@@ -266,7 +270,7 @@ describe('MainContentComponent', () => {
         throwError(() => ({ status: 400, error: {} })),
       );
       component.generateCorpus();
-      expect(component.corpusStatus?.message).toBe('Error generating corpus');
+      expect(component.corpusStatus?.message).toBe('No se pudo generar el corpus.');
     });
 
     it('uses error.error.detail for any other status', () => {
@@ -283,7 +287,7 @@ describe('MainContentComponent', () => {
       spyOn(component, 'getModelCorpusObserver');
       dashboardAdminServiceSpy.generateModel.and.returnValue(of({ success: true, message: '' }));
       component.generateModel();
-      expect(component.modelStatus?.message).toBe('Model generated successfully');
+      expect(component.modelStatus?.message).toBe('Modelo generado.');
       expect(component.getModelCorpusObserver).toHaveBeenCalled();
       expect(component.loadingModel).toBeFalse();
     });
@@ -291,7 +295,7 @@ describe('MainContentComponent', () => {
     it('sets a connection error message for status 0', () => {
       dashboardAdminServiceSpy.generateModel.and.returnValue(throwError(() => ({ status: 0 })));
       component.generateModel();
-      expect(component.modelStatus?.message).toContain('Unable to connect');
+      expect(component.modelStatus?.message).toContain('Sin conexión');
     });
 
     it('uses the server error message for status 400 with a message', () => {
@@ -307,7 +311,7 @@ describe('MainContentComponent', () => {
         throwError(() => ({ status: 400, error: {} })),
       );
       component.generateModel();
-      expect(component.modelStatus?.message).toBe('Error generating model');
+      expect(component.modelStatus?.message).toBe('No se pudo generar el modelo.');
     });
 
     it('uses error.error.detail for any other status', () => {
@@ -332,7 +336,7 @@ describe('MainContentComponent', () => {
     it('sets a connection error message for status 0', () => {
       updateCentinelaSpy.updateAuthorsCentinela.and.returnValue(throwError(() => ({ status: 0 })));
       component.updateAuthors();
-      expect(component.updateAuthorStatus?.message).toContain('Unable to connect');
+      expect(component.updateAuthorStatus?.message).toContain('Sin conexión');
     });
 
     it('uses the server error message for status 400 with a message', () => {
@@ -348,15 +352,15 @@ describe('MainContentComponent', () => {
         throwError(() => ({ status: 400, error: {} })),
       );
       component.updateAuthors();
-      expect(component.updateAuthorStatus?.message).toBe('Error getting article comparator');
+      expect(component.updateAuthorStatus?.message).toBe('No se pudieron actualizar los autores.');
     });
 
-    it('uses statusText for status 405', () => {
+    it('uses the default message for status 405', () => {
       updateCentinelaSpy.updateAuthorsCentinela.and.returnValue(
         throwError(() => ({ status: 405, statusText: 'Method Not Allowed' })),
       );
       component.updateAuthors();
-      expect(component.updateAuthorStatus?.message).toBe('Method Not Allowed');
+      expect(component.updateAuthorStatus?.message).toBe('No se pudieron actualizar los autores.');
     });
 
     it('uses error.error.message for any other status', () => {
@@ -381,7 +385,7 @@ describe('MainContentComponent', () => {
     it('sets a connection error message for status 0', () => {
       updateCentinelaSpy.searchArticlesCentinela.and.returnValue(throwError(() => ({ status: 0 })));
       component.updateArticlesCentinela();
-      expect(component.updateArticleStatus?.message).toContain('Unable to connect');
+      expect(component.updateArticleStatus?.message).toContain('Sin conexión');
     });
 
     it('uses the server error message for status 400 with a message', () => {
@@ -400,13 +404,14 @@ describe('MainContentComponent', () => {
       expect(component.updateArticleStatus?.message).toBe('inner');
     });
 
-    it('logs and uses statusText for status 405', () => {
-      spyOn(console, 'log');
+    it('uses the default message for status 405', () => {
       updateCentinelaSpy.searchArticlesCentinela.and.returnValue(
         throwError(() => ({ status: 405, statusText: 'Method Not Allowed' })),
       );
       component.updateArticlesCentinela();
-      expect(component.updateArticleStatus?.message).toBe('Method Not Allowed');
+      expect(component.updateArticleStatus?.message).toBe(
+        'No se pudieron actualizar los artículos.',
+      );
     });
 
     it('uses error.error.message for any other status', () => {
@@ -436,6 +441,18 @@ describe('MainContentComponent', () => {
     });
   });
 
+  it('does not ask for counts without years and reports failed lookups', () => {
+    component.getNoSqlDbYears();
+    expect(dashboardAdminServiceSpy.getNoSqlDbCounts).not.toHaveBeenCalled();
+    dashboardAdminServiceSpy.getNoSqlDbYears.and.returnValue(throwError(() => ({ status: 500 })));
+    component.getNoSqlDbYears();
+    expect(component.generalStatus?.message).toBe('No se pudo consultar la base de analítica.');
+    component.generalStatus = undefined;
+    dashboardAdminServiceSpy.getNoSqlDbCounts.and.returnValue(throwError(() => ({ status: 0 })));
+    component.getNoSqlInfo();
+    expect(component.generalStatus).toEqual(jasmine.objectContaining({ success: false }));
+  });
+
   describe('populateNoSqlDb', () => {
     it('sets the message and clears the error flag on success', () => {
       dashboardAdminServiceSpy.populateNoSqlDb.and.returnValue(
@@ -454,6 +471,7 @@ describe('MainContentComponent', () => {
       component.populateNoSqlDb();
       expect(component.messageNoSqlDb).toBe('boom');
       expect(component.isErrorUpdatingNoSqlDb).toBeTrue();
+      expect(component.populating).toBeFalse();
     });
   });
 });

@@ -13,6 +13,7 @@ import {
   CASE_TYPE_LABELS,
   OUTCOME_LABELS,
   URGENT_MS,
+  answerParagraphs,
   errorMessage,
   metricLabel,
   reasonLabel,
@@ -23,25 +24,41 @@ import { ReviewService } from 'src/app/search-engine/domain/services/review.serv
 import { ReviewResolutionFormComponent } from '../../components/review-resolution-form/review-resolution-form.component';
 import { HasUnsavedDecision } from './unsaved-decision.guard';
 
-export type AnswerSegment = { text: string } | { position: number; known: boolean };
+export type AnswerSegment =
+  | { text: string }
+  | { position: number; known: boolean }
+  /** The generator copied the literal `[n]` instead of a number. */
+  | { unnumbered: string };
 
 /** Splits a RAG paragraph into text and `[n]` citations, so nothing is rendered as HTML. */
 export function answerSegments(paragraph: string, blockCount: number): AnswerSegment[] {
   const segments: AnswerSegment[] = [];
   let last = 0;
-  for (const match of paragraph.matchAll(/\[(\d+)\]/g)) {
+  for (const match of paragraph.matchAll(/\[(\d+|n)\]/gi)) {
     const start = match.index as number;
     if (start > last) {
       segments.push({ text: paragraph.slice(last, start) });
     }
     const position = Number(match[1]);
-    segments.push({ position, known: position >= 1 && position <= blockCount });
+    segments.push(
+      Number.isNaN(position)
+        ? { unnumbered: match[0] }
+        : { position, known: position >= 1 && position <= blockCount },
+    );
     last = start + match[0].length;
   }
   if (last < paragraph.length) {
     segments.push({ text: paragraph.slice(last) });
   }
   return segments;
+}
+
+/** Moves both the view and the focus, once the pending change is on screen. */
+function reveal(element: HTMLElement | null): void {
+  setTimeout(() => {
+    element?.focus({ preventScroll: true });
+    element?.scrollIntoView({ block: 'start' });
+  });
 }
 
 @Component({
@@ -56,8 +73,13 @@ export class ReviewCaseComponent implements OnInit, OnDestroy, HasUnsavedDecisio
 
   @ViewChild(ReviewResolutionFormComponent) form?: ReviewResolutionFormComponent;
 
-  /** The decision editor needs the wide column to sit beside the original text. */
-  editing = false;
+  /** RAG answer, split once per file so its citations keep their place and focus on screen. */
+  paragraphs: AnswerSegment[][] = [];
+  /** RAG blocks unfolded on screen, by position. */
+  openBlocks = new Set<number>();
+  /** Block reached from a citation, and the citation to go back to. */
+  targetBlock: number | null = null;
+  private citation: HTMLElement | null = null;
   /** After a resolution: whether the queue still has another pending case. */
   nextState: 'idle' | 'loading' | 'none' | 'error' = 'idle';
 
@@ -126,12 +148,17 @@ export class ReviewCaseComponent implements OnInit, OnDestroy, HasUnsavedDecisio
     this.error = null;
     this.traceId = null;
     this.reviewCase = null;
-    this.editing = false;
+    this.openBlocks.clear();
+    this.targetBlock = null;
     this.nextState = 'idle';
     this.request = this.reviews.getCase(this.caseId).subscribe({
       next: (reviewCase) => {
         this.reviewCase = reviewCase;
         this.caseType = caseTypeOf(reviewCase);
+        const rag = reviewCase.rag;
+        this.paragraphs = rag
+          ? answerParagraphs(rag.answer_text).map((p) => answerSegments(p, rag.blocks.length))
+          : [];
         this.loading = false;
       },
       error: (error: GovernanceError) => {
@@ -165,7 +192,6 @@ export class ReviewCaseComponent implements OnInit, OnDestroy, HasUnsavedDecisio
       return;
     }
     this.reviewCase = { ...this.reviewCase, status: resolution.outcome, resolution };
-    this.editing = false;
   }
 
   /** The case changed on the server (expired or resolved elsewhere): show its real state. */
@@ -173,19 +199,50 @@ export class ReviewCaseComponent implements OnInit, OnDestroy, HasUnsavedDecisio
     this.load();
   }
 
-  paragraphs(rag: RagSection): AnswerSegment[][] {
-    return rag.answer_text
-      .split(/\n\s*\n/)
-      .filter((p) => p.trim())
-      .map((p) => answerSegments(p, rag.blocks.length));
+  /** One flat shape for the template, which cannot narrow a union. */
+  view(segment: AnswerSegment): {
+    text?: string;
+    position?: number;
+    known?: boolean;
+    unnumbered?: string;
+  } {
+    return segment;
   }
 
-  isText(segment: AnswerSegment): segment is { text: string } {
-    return 'text' in segment;
+  toggleBlock(position: number, open: boolean): void {
+    if (open) {
+      this.openBlocks.add(position);
+    } else {
+      this.openBlocks.delete(position);
+    }
   }
 
-  asCitation(segment: AnswerSegment): { position: number; known: boolean } {
-    return segment as { position: number; known: boolean };
+  toggleAllBlocks(rag: RagSection): void {
+    this.openBlocks = this.allBlocksOpen(rag)
+      ? new Set()
+      : new Set(rag.blocks.map((_, i) => i + 1));
+  }
+
+  allBlocksOpen(rag: RagSection): boolean {
+    return rag.blocks.every((_, i) => this.openBlocks.has(i + 1));
+  }
+
+  /** With `<base href="/">` a plain `#block-1` link would leave the file, so the jump is done here. */
+  goToBlock(event: Event, position: number): void {
+    event.preventDefault();
+    this.citation = event.currentTarget as HTMLElement;
+    this.targetBlock = position;
+    this.openBlocks.add(position);
+    reveal(document.querySelector(`#block-${position} summary`));
+  }
+
+  backToCitation(): void {
+    this.targetBlock = null;
+    reveal(this.citation);
+  }
+
+  goToResolution(): void {
+    reveal(document.getElementById('decision-title'));
   }
 
   inPlan(rank: number): boolean {

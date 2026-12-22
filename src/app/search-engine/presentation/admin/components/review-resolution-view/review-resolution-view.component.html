@@ -37,6 +37,10 @@
         >
       </dd>
     </div>
+    <div *ngIf="labelsText">
+      <dt class="cv-label">Etiquetas de la rúbrica</dt>
+      <dd>{{ labelsText }}</dd>
+    </div>
     <div>
       <dt class="cv-label">Justificación</dt>
       <dd class="whitespace-pre-line" style="font-family: var(--cv-serif); font-size: 1rem">

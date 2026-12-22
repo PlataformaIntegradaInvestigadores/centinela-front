@@ -111,10 +111,10 @@ describe('ReviewInboxComponent', () => {
 
   it('keeps the service error and its trace', () => {
     reviews.listCases.and.returnValue(
-      throwError(() => ({ status: 404, code: 'CASE_LIST_UNAVAILABLE', traceId: 't-1' })),
+      throwError(() => ({ status: 503, code: 'ADMIN_VERIFIER_UNAVAILABLE', traceId: 't-1' })),
     );
     fixture.detectChanges();
-    expect(component.error).toContain('listado');
+    expect(component.error).toContain('verificador');
     expect(component.traceId).toBe('t-1');
   });
 

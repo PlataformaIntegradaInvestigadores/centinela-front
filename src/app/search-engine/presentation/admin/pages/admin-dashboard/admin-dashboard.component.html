@@ -1,6 +1,11 @@
 <div class="cv-admin">
   <div class="cv-shell">
-    <a href="#contenido" class="sr-only focus:not-sr-only">Saltar al contenido</a>
+    <a
+      href="#contenido"
+      class="sr-only focus:not-sr-only"
+      (click)="$event.preventDefault(); content.focus()"
+      >Saltar al contenido</a
+    >
     <app-sidebar [open]="navOpen" (navigated)="navOpen = false"></app-sidebar>
     <button
       *ngIf="navOpen"
@@ -11,7 +16,7 @@
     ></button>
     <div class="cv-main">
       <app-header [menuOpen]="navOpen" (menuToggle)="navOpen = !navOpen"></app-header>
-      <main id="contenido" class="cv-content" tabindex="-1">
+      <main #content id="contenido" class="cv-content" tabindex="-1">
         <router-outlet></router-outlet>
       </main>
     </div>

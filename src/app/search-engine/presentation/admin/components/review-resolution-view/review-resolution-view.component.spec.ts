@@ -31,6 +31,20 @@ describe('ReviewResolutionViewComponent', () => {
     expect(text).toContain('Cuota incumplida');
   });
 
+  it('shows the stored rubric labels in words', () => {
+    fixture.componentInstance.caseType = 'rag';
+    fixture.componentInstance.resolution = {
+      resolution_id: 'r-3',
+      outcome: 'reject',
+      resolved_at: '2026-12-01T11:00:00Z',
+      supervisor: { identity_id: 'admin', display_name: 'Administrador' },
+      justification: 'Sin respaldo',
+      rubric_labels: [{ position: 2, claim: 'N', question: null, defect: null }],
+    };
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('N en el párrafo 2 (no respaldada).');
+  });
+
   it('shows an expiry recorded by the service', () => {
     fixture.componentInstance.resolution = {
       resolution_id: 'r-2',

@@ -17,15 +17,22 @@ import {
   ReviewOutcome,
 } from 'src/app/search-engine/domain/entities/review.interface';
 import {
+  CLAIM_LABELS,
   CONSEQUENCES,
+  DEFECT_LABELS,
   MAX_JUSTIFICATION_LENGTH,
   OUTCOME_LABELS,
   OUTCOME_VERBS,
+  QUESTION_LABELS,
+  RubricMark,
+  answerParagraphs,
   citedPositions,
   departsFromPlan,
   errorMessage,
   justificationHint,
   justificationRequired,
+  rubricLabels,
+  rubricSummary,
 } from 'src/app/search-engine/domain/entities/review-rules';
 import { ReviewService } from 'src/app/search-engine/domain/services/review.service';
 
@@ -41,19 +48,24 @@ export class ReviewResolutionFormComponent implements OnChanges {
   @Input({ required: true }) caseType!: CaseType;
   @Output() resolved = new EventEmitter<ResolutionResponse>();
   @Output() stale = new EventEmitter<void>();
-  /** Emits whether the chosen outcome needs room for an editor beside the original. */
-  @Output() editing = new EventEmitter<boolean>();
   @ViewChild('confirmation') confirmation?: ElementRef<HTMLElement>;
   @ViewChild('reviewButton') reviewButton?: ElementRef<HTMLButtonElement>;
 
   readonly outcomes: ReviewOutcome[] = ['approve', 'modify', 'reject'];
   readonly outcomeLabels = OUTCOME_LABELS;
   readonly verbs = OUTCOME_VERBS;
+  readonly claimLabels = Object.entries(CLAIM_LABELS);
+  readonly questionLabels = Object.entries(QUESTION_LABELS);
+  readonly defectLabels = Object.entries(DEFECT_LABELS);
   readonly maxLength = MAX_JUSTIFICATION_LENGTH;
 
   outcome: ReviewOutcome | null = null;
   justification = '';
-  pairs: QaPair[] = [];
+  /** Editable pairs; `n` is the number the file shows, kept when another pair is withdrawn. */
+  pairs: (QaPair & { n: number })[] = [];
+  /** One entry per pair or paragraph of the retained answer. */
+  marks: RubricMark[] = [];
+  private insertedLabels = '';
   answerText = '';
   selectedRanks = new Set<number>();
   confirming = false;
@@ -71,10 +83,42 @@ export class ReviewResolutionFormComponent implements OnChanges {
     this.confirming = false;
     this.error = null;
     this.staleError = false;
-    this.pairs = (rc.qa_pairs ?? []).map((pair) => ({ ...pair }));
-    this.answerText = rc.rag?.answer_text ?? '';
+    this.restoreAnswer();
+    const units = rc.rag ? answerParagraphs(rc.rag.answer_text) : (rc.qa_pairs ?? []);
+    this.marks = units.map(() => ({ claim: '', question: '', defect: '' }));
+    this.insertedLabels = '';
     const plan = rc.review_plan;
     this.selectedRanks = new Set(plan?.outcome === 'modify' ? plan.retained_ranks : this.allRanks);
+  }
+
+  /** Back to the retained text, undoing edits and withdrawn pairs. */
+  restoreAnswer(): void {
+    const rc = this.reviewCase;
+    this.pairs = (rc.qa_pairs ?? []).map((pair, i) => ({ ...pair, n: i + 1 }));
+    this.answerText = rc.rag?.answer_text ?? '';
+  }
+
+  get unit(): string {
+    return this.caseType === 'rag' ? 'Párrafo' : 'Par';
+  }
+
+  get marked(): number {
+    return rubricLabels(this.marks).length;
+  }
+
+  get labelsText(): string {
+    return rubricSummary(this.caseType, this.marks);
+  }
+
+  /** Writes the labels first in the justification; a second pass replaces its own text only. */
+  insertLabels(): void {
+    const text = this.labelsText;
+    if (this.insertedLabels && this.justification.includes(this.insertedLabels)) {
+      this.justification = this.justification.replace(this.insertedLabels, () => text);
+    } else {
+      this.justification = [text, this.justification.trim()].filter(Boolean).join('\n');
+    }
+    this.insertedLabels = text;
   }
 
   get allRanks(): number[] {
@@ -130,20 +174,31 @@ export class ReviewResolutionFormComponent implements OnChanges {
     if (this.pairs.some((pair) => !pair.question.trim() || !pair.answer.trim())) {
       return 'Cada par conservado necesita pregunta y respuesta.';
     }
-    const original = this.reviewCase.qa_pairs ?? [];
-    const unchanged =
-      this.pairs.length === original.length &&
-      this.pairs.every(
-        (pair, i) => pair.question === original[i].question && pair.answer === original[i].answer,
-      );
-    return unchanged ? 'Modifica o retira al menos un par.' : null;
+    return this.edited ? null : 'Modifica o retira al menos un par.';
   }
 
+  /** The text on screen differs from the retained one. */
+  get edited(): boolean {
+    const original = this.reviewCase.qa_pairs ?? [];
+    return (
+      this.answerText !== (this.reviewCase.rag?.answer_text ?? '') ||
+      this.pairs.length !== original.length ||
+      this.pairs.some(
+        (pair, i) => pair.question !== original[i].question || pair.answer !== original[i].answer,
+      )
+    );
+  }
+
+  get unnumberedCitation(): boolean {
+    return /\[n\]/i.test(this.answerText);
+  }
+
+  /** The shape of a justification, without data that could hint at the answer of a real file. */
   get placeholder(): string {
     return {
-      qa: 'Ej.: N en el par 2: la fuente informa 92 y 95 días, sin reducción…',
-      recommendation: 'Ej.: PROTECTED_ATTRIBUTE_UNKNOWN en el rango 5: sin metadatos; se retira…',
-      rag: 'Ej.: G1 en el párrafo 2: la cita [3] no tiene bloque…',
+      qa: 'Código en el par n: qué afirma la respuesta y qué dice la fuente…',
+      recommendation: 'Código en el rango n: motivo de la decisión…',
+      rag: 'Código en el párrafo n: qué afirma la respuesta y qué dice el bloque…',
     }[this.caseType];
   }
 
@@ -165,7 +220,7 @@ export class ReviewResolutionFormComponent implements OnChanges {
 
   /** Anything typed or chosen that has not reached the service yet. */
   get dirty(): boolean {
-    return !this.submitting && (!!this.outcome || !!this.justification.trim());
+    return !this.submitting && (!!this.outcome || !!this.justification.trim() || this.marked > 0);
   }
 
   /** rag-ask v1: a correction cites at least one block and every citation resolves. */
@@ -182,7 +237,6 @@ export class ReviewResolutionFormComponent implements OnChanges {
   choose(outcome: ReviewOutcome): void {
     this.outcome = outcome;
     this.confirming = false;
-    this.editing.emit(outcome === 'modify' && this.caseType !== 'recommendation');
   }
 
   toggleRank(rank: number): void {
@@ -218,6 +272,9 @@ export class ReviewResolutionFormComponent implements OnChanges {
     if (justification) {
       body.justification = justification;
     }
+    if (this.marked) {
+      body.rubric_labels = rubricLabels(this.marks);
+    }
     if (outcome === 'modify') {
       if (this.caseType === 'recommendation') {
         body.retained_ranks = this.ranks;
@@ -245,6 +302,7 @@ export class ReviewResolutionFormComponent implements OnChanges {
         this.submitting = false;
         this.outcome = null;
         this.justification = '';
+        this.marks = [];
         this.resolved.emit(resolution);
       },
       error: (error: GovernanceError) => {

@@ -2,9 +2,8 @@
  * Payloads of the governance-service supervision API (`/api/governance/*`).
  *
  * Case detail and resolution follow `app/api/review_cases.py` (ADR 0003, D6
- * amendment, ADR 0007). The `rag` section follows `docs/contracts/rag-ask.v1.md`
- * (governance-service e53f754). The case list follows a contract the service has not
- * published yet; see `docs/admin-review.md`.
+ * amendment, ADR 0007, ADR 0014). The `rag` section follows `docs/contracts/rag-ask.v1.md`
+ * and the case list follows ADR 0011; see `docs/admin-review.md`.
  */
 
 export type CaseType = 'qa' | 'recommendation' | 'rag';
@@ -19,6 +18,21 @@ export interface PolicyRef {
 export interface QaPair {
   question: string;
   answer: string;
+}
+
+/** Text of a source as the requester sent it: nobody checked it against the corpus (ADR 0014). */
+export interface SubmittedDocument {
+  article_id: string;
+  title: string;
+  text: string;
+}
+
+/** Rubric codes for one pair or paragraph of the retained answer, counted from 1 (ADR 0014). */
+export interface RubricLabel {
+  position: number;
+  claim: string | null;
+  question: string | null;
+  defect: string | null;
 }
 
 export interface RecommendedProfile {
@@ -73,6 +87,7 @@ export interface ResolutionView {
   justification: string | null;
   proposed_outcome?: ReviewOutcome;
   departed_from_plan?: boolean;
+  rubric_labels?: RubricLabel[];
 }
 
 export interface ReviewCase {
@@ -85,6 +100,9 @@ export interface ReviewCase {
   reason_codes: string[];
   qa_pairs?: QaPair[];
   source_article_ids?: string[];
+  /** Q&A only: null, or absent in an older service, when the case does not keep it. */
+  query?: string | null;
+  submitted_documents?: SubmittedDocument[];
   recommendation?: RecommendationDocument;
   review_plan?: ReviewPlan;
   rag?: RagSection;
@@ -119,6 +137,7 @@ export interface ResolutionRequest {
   qa_pairs?: QaPair[];
   retained_ranks?: number[];
   answer_text?: string;
+  rubric_labels?: RubricLabel[];
 }
 
 export interface ResolutionResponse extends ResolutionView {
