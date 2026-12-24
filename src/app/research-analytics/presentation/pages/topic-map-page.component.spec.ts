@@ -35,18 +35,135 @@ describe('TopicMapPageComponent', () => {
     page.ngOnInit();
   });
   afterEach(() => page.ngOnDestroy());
+  it('suggests vocabulary with typing errors and preserves document navigation context', () => {
+    page.search = 'ter';
+    expect(page.suggestions).toContain('term');
+    expect(page.suggestionKind('term')).toBe('Tema');
+    page.search = 'x';
+    expect(page.suggestions).toEqual([]);
+    page.search = 'trm';
+    expect(page.suggestions).toContain('term');
+    page.selected = 'topic-0';
+    page.term = 'term';
+    page.appliedStart = '2015';
+    page.appliedEnd = '2020';
+    page.offset = 20;
+    page.allDocuments = true;
+    expect(page.documentLink('article-1')).toEqual(jasmine.objectContaining({
+      article: 'article-1', mapTopic: 'topic-0', mapTerm: 'term',
+      mapStart: '2015', mapEnd: '2020', mapOffset: 20, mapOrder: 'all',
+    }));
+    page.clearTopic();
+    expect(page.documentLink('article-1').mapTopic).toBe('all');
+  });
+  it('filters relationships and vocabulary for a selected theme', () => {
+    page.data = { ...map, edges: [
+      { source: 'topic-0', target: 'topic-1', weight: 0.4 },
+      { source: 'topic-1', target: 'topic-2', weight: 0.3 },
+    ] } as typeof page.data;
+    expect(page.visibleEdges.length).toBe(2);
+    page.selected = 'topic-0';
+    expect(page.visibleEdges.length).toBe(1);
+    expect(page.visibleVocabulary.map((item) => item.term)).toEqual(['term']);
+    page.selectEdge(page.visibleEdges[0]);
+    expect(page.activeEdge?.target).toBe('topic-1');
+  });
+  it('keeps search suggestions useful for multiword labels, accents and absent data', () => {
+    page.data = { ...map, nodes: [
+      { topic_id: 'topic-0', count: 3, share: 1, terms: ['carbon', 'forest'], label: 'Tropical forests', search_terms: ['carbon storage', 'forest'] },
+      { topic_id: 'topic-1', count: 1, share: 0.3, terms: ['island'], label: 'Island ecology' },
+    ] };
+    page.search = 'tropical forets';
+    expect(page.suggestions).toContain('Tropical forests');
+    page.search = 'car';
+    expect(page.suggestions).toContain('carbon storage');
+    expect(page.suggestionKind('carbon storage')).toBe('Término');
+    page.search = 'is';
+    expect(page.suggestions).toContain('Island ecology');
+    page.search = 'fórest';
+    expect(page.visibleNodes.map((node) => node.topic_id)).toEqual(['topic-0']);
+    page.search = 'x'.repeat(81);
+    expect(page.suggestions).toEqual([]);
+    page.chooseSuggestion('carbon storage');
+    expect(page.search).toBe('carbon storage');
+    page.data = null;
+    expect(page.suggestions).toEqual([]);
+    expect(page.suggestionKind('missing')).toBe('Término');
+    expect(page.visibleEdges).toEqual([]);
+    page.terms = null;
+    expect(page.visibleVocabulary).toEqual([]);
+  });
+  it('rejects invalid similarity and avoids redundant requests', () => {
+    service.map.calls.reset();
+    for (const value of [null, NaN, -1, 101]) page.setSimilarity(value);
+    expect(service.map).not.toHaveBeenCalled();
+    expect(page.rangeError).toContain('similitud');
+    page.setSimilarity(10);
+    expect(service.map).not.toHaveBeenCalled();
+    expect(page.rangeError).toBe('');
+  });
+  it('keeps the selected sorting when expanding and paginating documents', () => {
+    page.select('topic-0');
+    expect(page.effectiveDocumentSort).toBe('affinity');
+    page.showDocuments(true);
+    expect(service.documents.calls.mostRecent().args[7]).toBe('affinity');
+    page.setDocumentSort('year_desc');
+    page.page(20);
+    expect(service.documents.calls.mostRecent().args[7]).toBe('year_desc');
+    expect(page.documentLink('article').mapSort).toBe('year_desc');
+    page.setDocumentSort('year_asc');
+    expect(page.offset).toBe(0);
+    expect(service.documents.calls.mostRecent().args[7]).toBe('year_asc');
+    page.reset();
+    expect(page.documentSort).toBe('affinity');
+    expect(page.effectiveDocumentSort).toBe('year_desc');
+  });
   it('loads real contracts and uses square root radius for proportional areas', () => {
     expect(page.state).toBe('ready');
-    expect(page.radius(3)).toBe(38);
+    expect(page.radius(3)).toBe(20);
     expect(page.radius(0)).toBe(0);
-    expect(page.coordinate('topic-0', 'x')).toBe(590);
+    expect(page.coordinate('topic-0', 'x')).toBeCloseTo(208.8);
+  });
+  it('updates only the map when similarity changes within the same interval', () => {
+    service.terms.calls.reset();
+    service.documents.calls.reset();
+    page.setSimilarity(55);
+    expect(service.map).toHaveBeenCalledWith('', '', 0.55, 'release');
+    expect(service.terms).not.toHaveBeenCalled();
+    expect(service.documents).not.toHaveBeenCalled();
+    expect(page.terms?.denominator).toBe(3);
+    expect(page.documents?.total).toBe(25);
+  });
+  it('resets search, filters, pagination and disclosures together', () => {
+    page.start = '2015';
+    page.end = '2018';
+    page.search = 'term';
+    page.selected = 'topic-0';
+    page.term = 'term';
+    page.offset = 20;
+    page.termLimit = 30;
+    page.allDocuments = true;
+    page.evidenceOpen = page.relationsOpen = false;
+    page.similarityHelpOpen = true;
+    page.reset();
+    expect(page.start).toBe('');
+    expect(page.end).toBe('');
+    expect(page.selected).toBe('');
+    expect(page.term).toBe('');
+    expect(page.search).toBe('');
+    expect(page.offset).toBe(0);
+    expect(page.termLimit).toBe(10);
+    expect(page.threshold).toBe(0.1);
+    expect(page.similarityDraft).toBe(10);
+    expect(page.evidenceOpen && page.relationsOpen).toBeTrue();
+    expect(page.similarityHelpOpen).toBeFalse();
   });
   it('pins document pagination to applied filters and release', () => {
     page.start = '2020';
     page.reload();
     page.start = '2021';
     page.select('topic-0');
-    expect(service.documents).toHaveBeenCalledWith(map, 'topic-0', '2020', '', 0, '', false);
+    expect(service.documents).toHaveBeenCalledWith(map, 'topic-0', '2020', '', 0, '', false, 'affinity');
     page.showDocuments(true);
     page.page(20);
     expect(page.offset).toBe(20);
@@ -55,32 +172,34 @@ describe('TopicMapPageComponent', () => {
   });
   it('cancels obsolete document requests when filters change', () => {
     const pending = new Subject<{ total: number; items: [] }>();
-    service.documents.and.returnValue(pending);
+    service.documents.and.callFake((_map, topic) =>
+      topic ? pending : of({ total: 25, items: [] }),
+    );
     page.select('topic-0');
     page.clearTopic();
     page.reload();
     pending.next({ total: 10, items: [] });
     expect(page.selected).toBe('');
-    expect(page.documents).toBeNull();
+    expect(page.documents?.total).toBe(25);
   });
   it('keeps term ranking separate from paginated and filtered articles', () => {
     page.select('topic-0');
-    page.toggleTerms();
+    page.termLimit = 20;
     service.documents.and.returnValue(of({ total: 25, items: [], term: 'term' }));
     page.selectTerm('term');
-    expect(page.expanded).toBeTrue();
+    expect(page.termLimit).toBe(20);
     expect(page.terms?.items[0].share).toBeCloseTo(2 / 3);
-    expect(service.terms).toHaveBeenCalledTimes(1);
-    expect(service.documents).toHaveBeenCalledWith(map, 'topic-0', '', '', 0, 'term', false);
+    expect(service.terms).toHaveBeenCalledTimes(2);
+    expect(service.documents).toHaveBeenCalledWith(map, 'topic-0', '', '', 0, 'term', false, 'affinity');
     page.showDocuments(true);
     page.page(20);
-    expect(service.documents).toHaveBeenCalledWith(map, 'topic-0', '', '', 20, 'term', true);
+    expect(service.documents).toHaveBeenCalledWith(map, 'topic-0', '', '', 20, 'term', true, 'affinity');
     page.selectTerm('term');
     expect(page.term).toBe('');
     expect(page.offset).toBe(0);
     expect(page.allDocuments).toBeFalse();
     page.clearTopic();
-    expect(page.terms).toBeNull();
+    expect(service.terms).toHaveBeenCalledWith(map, '', '', '');
   });
   it('preserves the selected topic and term when the range is applied', () => {
     page.select('topic-0');
@@ -89,7 +208,7 @@ describe('TopicMapPageComponent', () => {
     page.reload();
     expect(page.selected).toBe('topic-0');
     expect(service.terms).toHaveBeenCalledWith(map, 'topic-0', '2020', '');
-    expect(service.documents).toHaveBeenCalledWith(map, 'topic-0', '2020', '', 0, 'term', false);
+    expect(service.documents).toHaveBeenCalledWith(map, 'topic-0', '2020', '', 0, 'term', false, 'affinity');
   });
   it('does not label unfiltered articles as a term result when an old service ignores the term', () => {
     page.select('topic-0');
@@ -113,7 +232,6 @@ describe('TopicMapPageComponent', () => {
         start: '2020',
         end: '2021',
         threshold: '0.6',
-        terms: 'open',
         order: 'all',
         offset: '40',
       }),
@@ -131,10 +249,8 @@ describe('TopicMapPageComponent', () => {
       params.next(convertToParamMap(extras?.queryParams as Params));
       return Promise.resolve(true);
     });
-    service.documents.and.returnValues(
-      of({ total: 25, items: [], term: 'term' }),
-      of({ total: 25, items: [], term: 'term' }),
-      of({ total: 25, items: [] }),
+    service.documents.and.callFake((_map, _topic, _start, _end, _offset, term) =>
+      of({ total: 25, items: [], term }),
     );
     page = new TopicMapPageComponent(service, route, router);
     page.ngOnInit();
@@ -146,8 +262,8 @@ describe('TopicMapPageComponent', () => {
       to: '2021',
       similarity: 0.6,
       term: 'term',
-      terms: 'open',
       order: 'all',
+      sort: 'affinity',
       offset: 20,
     });
     expect(params.value.get('offset')).toBe('20');
@@ -158,7 +274,7 @@ describe('TopicMapPageComponent', () => {
       '2021',
       20,
       'term',
-      true,
+      true, 'affinity',
     );
     page.page(20);
     expect(page.offset).toBe(20);
@@ -168,13 +284,13 @@ describe('TopicMapPageComponent', () => {
       topic: 'topic-0',
       from: '',
       to: '',
-      similarity: 0.2,
+      similarity: 0.1,
       term: null,
-      terms: null,
       order: null,
+      sort: 'affinity',
       offset: null,
     });
-    expect(service.documents).toHaveBeenCalledWith(map, 'topic-0', '', '', 0, '', false);
+    expect(service.documents).toHaveBeenCalledWith(map, 'topic-0', '', '', 0, '', false, 'affinity');
     params.next(convertToParamMap({ start: '2022', end: '2020' }));
     expect(page.state).toBe('invalid');
     expect(page.data).toBeNull();
@@ -206,13 +322,15 @@ describe('TopicMapPageComponent', () => {
     const node = { ...map.nodes[0], terms: ['seventeencharactersplus'] };
     const edge = { source: node.topic_id, target: 'topic-1', weight: 0.5 };
     const another = { topic_id: 'topic-1', terms: [], count: 0, share: 0 };
-    service.map.and.returnValue(of({ ...map, nodes: [node, another], edges: [edge] }));
+    service.map.and.returnValue(of({ ...map, nodes: [another, node], edges: [edge] }));
     page.reload();
     page.search = ' SEVENTEEN ';
     expect(page.visibleNodes).toEqual([node]);
     page.search = 'no match';
     expect(page.visibleNodes).toEqual([]);
-    expect(page.nodeCaption(node)).toMatch(/…$/);
+    expect(page.nodeCaption(node)).toBe('seventeencharactersplus');
+    expect(page.nodeOrdinal(node)).toBe('1.º');
+    expect(page.nodeOrdinal(another)).toBe('2.º');
     expect(page.nodeCaption(another)).toBe('topic-1');
     expect(page.nodeName(edge.target)).toBe(another.topic_id);
     expect(page.nodeName('unknown')).toBe('unknown');
@@ -227,10 +345,10 @@ describe('TopicMapPageComponent', () => {
     expect(page.previewEdge).toBeUndefined();
     expect(page.previewNode).toBeUndefined();
     page.width = 420;
-    expect(page.nodeCaption(node)).toBe('seventeench…');
+    expect(page.nodeCaption(node)).toBe('1.º');
     page.width = 320;
-    expect(page.nodeCaption(node)).toBe('1');
-    expect(page.coordinate(edge.target, 'y')).toBeCloseTo(185);
+    expect(page.nodeCaption(node)).toBe('1.º');
+    expect(page.coordinate(edge.target, 'y')).toBeCloseTo(159);
     page.data = null;
     expect(page.visibleNodes).toEqual([]);
     expect(page.nodeNumber(node)).toBe(0);
@@ -262,7 +380,7 @@ describe('TopicMapPageComponent', () => {
     page.graph = new ElementRef(document.createElement('div'));
     const reportWidth = (width: number) =>
       resize([{ contentRect: { width } } as ResizeObserverEntry], observer);
-    reportWidth(850);
+    reportWidth(720);
     expect(view.detectChanges).not.toHaveBeenCalled();
     reportWidth(315);
     expect(page.width).toBe(315);
@@ -306,7 +424,7 @@ describe('TopicMapPageComponent', () => {
     page.retryDocuments();
     expect(page.documentState).toBe('empty');
     page.select('');
-    expect(page.documents).toBeNull();
+    expect(page.documents?.total).toBe(0);
   });
   it('rejects invalid year ranges and thresholds without calling the service', () => {
     service.map.calls.reset();
@@ -327,7 +445,7 @@ describe('TopicMapPageComponent', () => {
     expect(service.map).not.toHaveBeenCalled();
     page.reset();
     expect(page.rangeError).toBe('');
-    expect(page.threshold).toBe(0.2);
+    expect(page.threshold).toBe(0.1);
     expect(page.state).toBe('ready');
   });
   it('maps a 422 on the topic map to an invalid-filter message', () => {
@@ -354,7 +472,9 @@ describe('TopicMapPageComponent', () => {
   });
   it('focuses the associated documents after selecting with focus', () => {
     const focus = jasmine.createSpy('focus');
-    page.associated = { nativeElement: { focus } } as never;
+    page.associated = {
+      nativeElement: { focus, scrollIntoView: jasmine.createSpy('scroll') },
+    } as never;
     spyOn(window, 'requestAnimationFrame').and.callFake((cb: FrameRequestCallback) => {
       cb(0);
       return 0;
@@ -364,19 +484,16 @@ describe('TopicMapPageComponent', () => {
   });
   it('shortens captions and resizes the graph on narrow screens', () => {
     const node = { topic_id: 'topic-0', count: 3, share: 1, terms: ['a-very-long-topic-term'] };
-    expect(page.nodeCaption(node)).toBe('a-very-long-topic-t…');
+    expect(page.nodeCaption(node)).toBe('a-very-long-topic-term');
     page.width = 420;
-    expect(page.height).toBe(370);
-    expect(page.compactGraph).toBeFalse();
-    expect(page.nodeCaption(node)).toBe('a-very-long…');
-    page.width = 400;
-    expect(page.nodeCaption(node)).toBe('1');
-    expect(page.nodeCaption({ ...node, terms: [] })).toBe('1');
+    expect(page.height).toBe(318);
+    expect(page.nodeCaption(node)).toBe('1.º');
+    expect(page.nodeCaption({ ...node, terms: [] })).toBe('1.º');
     page.width = 300;
     expect(page.compactGraph).toBeTrue();
-    expect(page.height).toBe(370);
+    expect(page.height).toBe(318);
     page.width = 720;
-    expect(page.height).toBe(460);
+    expect(page.height).toBe(210);
   });
   it('names topics and falls back to the identifier when unknown', () => {
     expect(page.nodeName('topic-0')).toBe('term');
@@ -386,8 +503,8 @@ describe('TopicMapPageComponent', () => {
   });
   it('places nodes and sizes circles without data', () => {
     page.data = null;
-    expect(page.coordinate('topic-0', 'y')).toBe(230);
-    expect(page.radius(1)).toBeCloseTo(38);
+    expect(page.coordinate('topic-0', 'y')).toBe(27);
+    expect(page.radius(1)).toBeCloseTo(20);
   });
   it('tracks the graph width with a resize observer', () => {
     let callback: ResizeObserverCallback = () => undefined;
@@ -409,7 +526,7 @@ describe('TopicMapPageComponent', () => {
     resize(100);
     expect(page.width).toBe(240);
     resize(2000);
-    expect(page.width).toBe(720);
+    expect(page.width).toBe(1200);
     page.graph = undefined;
     expect(disconnect).toHaveBeenCalled();
   });
@@ -469,14 +586,14 @@ describe('TopicMapPageComponent with router state', () => {
     expect(page.selected).toBe('topic-0');
     expect(page.offset).toBe(20);
     expect(service.terms).toHaveBeenCalledWith(map, 'topic-0', '2019', '2021');
-    expect(service.documents).toHaveBeenCalledWith(map, 'topic-0', '2019', '2021', 20, '', true);
+    expect(service.documents).toHaveBeenCalledWith(map, 'topic-0', '2019', '2021', 20, '', true, 'affinity');
     expect(router.navigate).toHaveBeenCalled();
     const written = router.navigate.calls.mostRecent().args[1]?.queryParams;
     expect(written).toEqual(
       jasmine.objectContaining({ topic: 'topic-0', threshold: '0.4', order: 'all', offset: '20' }),
     );
     query.next(params({ topic: 'other', offset: 'x' }));
-    expect(page.threshold).toBe(0.2);
+    expect(page.threshold).toBe(0.1);
     expect(page.selected).toBe('');
     page.ngOnDestroy();
   });

@@ -24,13 +24,20 @@
     </div>
   </div>
   <ng-container *ngIf="data as study">
-    <div class="panel topic-control">
+    <div class="panel topic-control" *ngIf="panel !== 'method' || study.forecast_comparison">
       <label
         >Tema del estudio<select name="topic" [(ngModel)]="topic" (ngModelChange)="changeTopic()">
+          <option value="all">Todos los temas</option>
           <option *ngFor="let t of study.topics" [value]="t.topic_id">{{ label(t) }}</option>
         </select></label
       >
-      <p class="hint">El tema seleccionado determina la serie y su pronóstico.</p>
+      <p class="hint">
+        {{
+          panel === 'method'
+            ? 'El tema seleccionado cambia únicamente el desglose por tema.'
+            : 'Todos los temas reúne los conteos observados. Selecciona un tema para consultar su pronóstico.'
+        }}
+      </p>
     </div>
     <nav class="tabline" aria-label="Vistas del tema">
       <button
@@ -44,17 +51,33 @@
     </nav>
     <section class="panel" [hidden]="panel !== 'series'" aria-labelledby="trend-heading">
       <h2 id="trend-heading">Evolución anual</h2>
-      <form class="filters" aria-label="Intervalo de años" (ngSubmit)="applyRange()" novalidate>
+      <div class="filters" role="group" aria-label="Intervalo de años">
         <label
           >Desde el año
-          <select name="fromYear" aria-describedby="range-help" [(ngModel)]="fromYear">
+          <select
+            name="fromYear"
+            aria-describedby="range-help"
+            [ngModel]="fromYear"
+            (ngModelChange)="fromYear = $event; applyRange()"
+          >
             <option [ngValue]="null">Sin límite</option>
-            <option *ngFor="let year of filterYears" [ngValue]="year">{{ year }}</option>
+            <option
+              *ngFor="let year of filterYears"
+              [ngValue]="year"
+              [disabled]="toYear !== null && year > toYear"
+            >
+              {{ year }}
+            </option>
           </select></label
         >
         <label
           >Hasta el año
-          <select name="toYear" aria-describedby="range-help" [(ngModel)]="toYear">
+          <select
+            name="toYear"
+            aria-describedby="range-help"
+            [ngModel]="toYear"
+            (ngModelChange)="toYear = $event; applyRange()"
+          >
             <option [ngValue]="null">Sin límite</option>
             <option
               *ngFor="let year of filterYears"
@@ -65,9 +88,8 @@
             </option>
           </select></label
         >
-        <button type="submit">Aplicar filtro</button>
         <button class="secondary" type="button" (click)="resetRange()">Restablecer</button>
-      </form>
+      </div>
       <p id="range-help" class="hint">
         El intervalo cambia el tramo observado que ves. La comparación de pronósticos conserva el
         corte y los datos de la publicación.
@@ -78,32 +100,18 @@
         Cambio observado entre el primer y último año visibles:
         <strong>{{ observedChange | number }}</strong> artículos.
       </p>
-      <div *ngIf="points.length" #plot class="trend" (keydown.escape)="clearYear()">
-        <div class="year-controls">
-          <label
-            >Consultar un año
-            <select
-              #yearPicker
-              name="inspectYear"
-              [ngModel]="inspected"
-              (ngModelChange)="pinYear($event)"
-            >
-              <option [ngValue]="null">Selecciona un año</option>
-              <option *ngFor="let band of yearBands; trackBy: trackYear" [ngValue]="band.year">
-                {{ band.year }}{{ visibleForecast?.year === band.year ? ' · pronóstico' : '' }}
-              </option>
-            </select>
-          </label>
-          <button
-            *ngIf="inspected !== null"
-            type="button"
-            class="secondary"
-            (click)="clearYear(); yearPicker.focus()"
-          >
-            Liberar año
-          </button>
-        </div>
-        <p class="axis-caption">Artículos del tema por año de publicación</p>
+      <div
+        *ngIf="points.length"
+        #plot
+        class="trend"
+        tabindex="0"
+        role="group"
+        aria-label="Gráfico de evolución anual. Usa las flechas para consultar un año."
+        (keydown.arrowleft)="$event.preventDefault(); stepYear(-1)"
+        (keydown.arrowright)="$event.preventDefault(); stepYear(1)"
+        (keydown.escape)="clearYear()"
+      >
+        <p class="axis-caption">{{ topicName }} · Artículos por año de publicación</p>
         <div class="visually-hidden" aria-live="polite">
           <ng-container *ngIf="inspected !== null && hoveredYear === null">
             <span *ngIf="selectedPoint as point"
@@ -139,14 +147,14 @@
           </div>
           <ng-template #yearHint
             ><p class="hint">
-              Pasa por un año para ver su cifra. Pulsa o usa el selector para fijarla.
+              Pasa por un año para ver su cifra. Pulsa para fijarla o usa las flechas del teclado.
             </p></ng-template
           >
         </div>
         <svg
           [attr.viewBox]="'0 0 ' + chartWidth + ' 240'"
           role="img"
-          aria-label="Evolución anual y pronóstico. Consulta los valores en el selector de año o en la tabla."
+          aria-label="Evolución anual y pronóstico. Consulta los valores en el gráfico o en la tabla."
           (pointerleave)="hoveredYear = null"
         >
           <g *ngFor="let value of ticksY">
@@ -237,8 +245,8 @@
           {{ f.baseline_last_value | number }}. Sin intervalo predictivo estimado.
         </p>
       </div>
-      <details>
-        <summary>Ver tabla de años y denominadores</summary>
+      <details open>
+        <summary>Tabla de años y denominadores</summary>
         <div
           *ngIf="points.length"
           class="table-scroll"
@@ -248,12 +256,17 @@
         >
           <table>
             <caption>
-              Conteos y proporciones del tema en los documentos preparados
+              {{
+                topicName
+              }}
+              · Conteos sobre el total preparado
             </caption>
             <thead>
               <tr>
                 <th scope="col">Año</th>
-                <th scope="col">Documentos</th>
+                <th scope="col">
+                  {{ topic === 'all' ? 'Asignados a un tema' : 'Artículos del tema' }}
+                </th>
                 <th scope="col">Total preparado</th>
                 <th scope="col">Proporción</th>
               </tr>
@@ -264,18 +277,6 @@
                 <td>{{ point.count | number }}</td>
                 <td>{{ point.denominator | number }}</td>
                 <td>{{ point.share | percent: '1.2-2' }}</td>
-              </tr>
-              <tr *ngIf="visibleForecast as f">
-                <th scope="row">{{ f.year }} (Ridge)</th>
-                <td>{{ f.prediction | number: '1.2-2' }}</td>
-                <td>Fuera del corte del estudio</td>
-                <td>No estimada</td>
-              </tr>
-              <tr *ngIf="visibleForecast as f">
-                <th scope="row">{{ f.year }} (último valor)</th>
-                <td>{{ f.baseline_last_value | number }}</td>
-                <td>Fuera del corte del estudio</td>
-                <td>No estimada</td>
               </tr>
             </tbody>
           </table>
@@ -612,69 +613,105 @@
         >
           Ridge no supera la referencia en el MAE del diagnóstico retrospectivo.
         </p>
-        <details *ngIf="study.forecast_comparison as comparison">
-          <summary>Desglose por tema seleccionado y por año</summary>
-          <p>
-            {{ comparison.validation.start_year }}–{{ comparison.validation.end_year }}: validación
-            para selección. {{ comparison.diagnostic.start_year }}–{{
-              comparison.diagnostic.end_year
-            }}: diagnóstico exploratorio. Los filtros del gráfico no recalculan las métricas.
+        <ng-container *ngIf="study.forecast_comparison as comparison">
+          <p *ngIf="topic === 'all'" class="hint">
+            Selecciona un tema para ver sus métricas individuales.
           </p>
-          <div class="table-scroll" tabindex="0" role="region" aria-label="Desglose comparativo">
-            <table>
-              <caption>
-                Errores para
-                {{
-                  topic
-                }}
-                y resultados agrupados por año
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Grupo</th>
-                  <th scope="col">Método</th>
-                  <th scope="col">MAE</th>
-                  <th scope="col">RMSE</th>
-                  <th scope="col">Pares evaluados</th>
-                </tr>
-              </thead>
-              <tbody>
-                <ng-container *ngIf="comparison.validation.by_topic[topic] as score">
+          <details
+            *ngIf="comparison.validation.by_topic[topic] || comparison.diagnostic.by_topic[topic]"
+          >
+            <summary>Evaluación de {{ topicName }}</summary>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Evaluación del tema">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Periodo</th>
+                    <th scope="col">Método</th>
+                    <th scope="col">MAE</th>
+                    <th scope="col">RMSE</th>
+                    <th scope="col">Pares evaluados</th>
+                  </tr>
+                </thead>
+                <tbody>
                   <ng-container
-                    *ngTemplateOutlet="
-                      errorRows;
-                      context: { label: 'Tema en validación', score: score }
+                    *ngFor="
+                      let entry of [
+                        { name: 'Tema en validación', part: comparison.validation },
+                        { name: 'Tema en diagnóstico', part: comparison.diagnostic },
+                      ]
                     "
-                  ></ng-container>
-                </ng-container>
-                <ng-container *ngIf="comparison.diagnostic.by_topic[topic] as score">
-                  <ng-container
-                    *ngTemplateOutlet="
-                      errorRows;
-                      context: { label: 'Tema en diagnóstico', score: score }
-                    "
-                  ></ng-container>
-                </ng-container>
-                <ng-container *ngFor="let item of comparison.validation.by_year | keyvalue">
-                  <ng-container
-                    *ngTemplateOutlet="
-                      errorRows;
-                      context: { label: 'Validación ' + item.key, score: item.value }
-                    "
-                  ></ng-container>
-                </ng-container>
-                <ng-container *ngFor="let item of comparison.diagnostic.by_year | keyvalue">
-                  <ng-container
-                    *ngTemplateOutlet="
-                      errorRows;
-                      context: { label: 'Diagnóstico ' + item.key, score: item.value }
-                    "
-                  ></ng-container>
-                </ng-container>
-              </tbody>
-            </table>
-          </div>
-        </details>
+                  >
+                    <ng-container *ngIf="entry.part.by_topic[topic] as score">
+                      <ng-container
+                        *ngTemplateOutlet="errorRows; context: { label: entry.name, score: score }"
+                      ></ng-container>
+                    </ng-container>
+                    <tr
+                      *ngFor="
+                        let alternative of entry.part.alternative_by_topic?.[topic] | keyvalue
+                      "
+                    >
+                      <th scope="row">
+                        {{ entry.name }} ({{ entry.part.start_year }}–{{ entry.part.end_year }})
+                      </th>
+                      <td>
+                        {{
+                          alternative.key === 'mean3' ? 'Media de tres años' : 'Deriva de tres años'
+                        }}
+                      </td>
+                      <td>{{ alternative.value.mae | number: '1.3-3' }}</td>
+                      <td>{{ alternative.value.rmse | number: '1.3-3' }}</td>
+                      <td>{{ alternative.value.n }}</td>
+                    </tr>
+                  </ng-container>
+                </tbody>
+              </table>
+            </div>
+          </details>
+          <details>
+            <summary>Resultados de todos los temas agrupados por año</summary>
+            <p>
+              {{ comparison.validation.start_year }}–{{ comparison.validation.end_year }}:
+              validación para selección. {{ comparison.diagnostic.start_year }}–{{
+                comparison.diagnostic.end_year
+              }}: diagnóstico exploratorio. Los filtros del gráfico no recalculan las métricas.
+            </p>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Desglose comparativo">
+              <table>
+                <caption>
+                  Errores agregados por año
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Grupo</th>
+                    <th scope="col">Método</th>
+                    <th scope="col">MAE</th>
+                    <th scope="col">RMSE</th>
+                    <th scope="col">Pares evaluados</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <ng-container *ngFor="let item of comparison.validation.by_year | keyvalue">
+                    <ng-container
+                      *ngTemplateOutlet="
+                        errorRows;
+                        context: { label: 'Validación ' + item.key, score: item.value }
+                      "
+                    ></ng-container>
+                  </ng-container>
+                  <ng-container *ngFor="let item of comparison.diagnostic.by_year | keyvalue">
+                    <ng-container
+                      *ngTemplateOutlet="
+                        errorRows;
+                        context: { label: 'Diagnóstico ' + item.key, score: item.value }
+                      "
+                    ></ng-container>
+                  </ng-container>
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </ng-container>
         <ng-template #errorRows let-label="label" let-score="score">
           <tr>
             <th scope="row">{{ label }}</th>

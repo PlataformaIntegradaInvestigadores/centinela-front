@@ -28,6 +28,7 @@ export class StudyPageComponent implements OnInit, OnDestroy {
   data: ResearchStudy | null = null;
   state: 'loading' | 'ready' | 'error' | 'unauthorized' | 'forbidden' | 'unavailable' = 'loading';
   topic = '';
+  private combinedSeries: AnnualPoint[] = [];
   explanationYear = 0;
   method: 'ridge' | AlternativeForecast = 'ridge';
   fromYear: number | null = null;
@@ -89,6 +90,11 @@ export class StudyPageComponent implements OnInit, OnDestroy {
       .subscribe((data) => {
         this.data = data;
         if (data) {
+          this.combinedSeries =
+            Object.values(data.series)[0]?.map((point) => {
+              const count = point.denominator - point.unassigned_documents;
+              return { ...point, count, share: point.denominator ? count / point.denominator : 0 };
+            }) || [];
           this.state = 'ready';
           this.readSelection();
           if (!this.requestedRelease && data.storage_lineage) {
@@ -110,9 +116,11 @@ export class StudyPageComponent implements OnInit, OnDestroy {
     const p = this.params;
     if (!this.data || !p) return;
     this.topic =
-      this.data.topics.find((t) => t.topic_id === p.get('topic'))?.topic_id ||
-      this.data.topics[0]?.topic_id ||
-      '';
+      p.get('topic') === 'all'
+        ? 'all'
+        : this.data.topics.find((t) => t.topic_id === p.get('topic'))?.topic_id ||
+          this.data.topics[0]?.topic_id ||
+          '';
     this.panel = this.panels.find((t) => t.key === p.get('view'))?.key || 'series';
     this.fromYear = integerParam(p.get('from'), 1, 9999);
     this.toYear = integerParam(p.get('to'), 1, 9999);
@@ -133,8 +141,8 @@ export class StudyPageComponent implements OnInit, OnDestroy {
         release: this.requestedRelease,
         topic: this.topic,
         view: this.panel === 'series' ? null : this.panel,
-        from: this.visibleRange?.from,
-        to: this.visibleRange?.to,
+        from: this.fromYear,
+        to: this.toYear,
         method: this.method === 'ridge' ? null : this.method,
         explain: this.panel === 'explanation' ? this.explanationYear : null,
         similarity: this.params?.get('similarity'),
@@ -185,8 +193,15 @@ export class StudyPageComponent implements OnInit, OnDestroy {
     this.clearYear();
     this.sync();
   }
+  get topicName(): string {
+    const topic = this.data?.topics.find((item) => item.topic_id === this.topic);
+    return topic ? this.label(topic) : 'Todos los temas';
+  }
+  get yearlySeries(): AnnualPoint[] {
+    return this.topic === 'all' ? this.combinedSeries : this.data?.series[this.topic] || [];
+  }
   get points(): AnnualPoint[] {
-    const points = this.data?.series[this.topic] || [];
+    const points = this.yearlySeries;
     const range = this.visibleRange;
     return range ? points.filter((p) => p.year >= range.from && p.year <= range.to) : points;
   }
@@ -196,8 +211,7 @@ export class StudyPageComponent implements OnInit, OnDestroy {
       : null;
   }
   get filterYears(): number[] {
-    const years = (this.data?.series[this.topic] || []).map((point) => point.year);
-    return years;
+    return this.yearlySeries.map((point) => point.year);
   }
 
   get forecastAlternatives() {
@@ -282,7 +296,7 @@ export class StudyPageComponent implements OnInit, OnDestroy {
   get ceiling(): number {
     const peak = Math.max(
       1,
-      ...(this.data?.series[this.topic] || []).map((p) => p.count),
+      ...this.yearlySeries.map((p) => p.count),
       this.forecast?.prediction || 0,
       this.forecast?.baseline_last_value || 0,
     );
@@ -327,6 +341,12 @@ export class StudyPageComponent implements OnInit, OnDestroy {
   trackYear(_index: number, band: { year: number }): number {
     return band.year;
   }
+  stepYear(direction: number): void {
+    const years = this.yearBands.map((band) => band.year);
+    const index = years.indexOf(this.activeYear ?? -1);
+    const next = index < 0 ? (direction > 0 ? 0 : years.length - 1) : index + direction;
+    this.pinYear(years[Math.max(0, Math.min(next, years.length - 1))] ?? null);
+  }
   pinYear(year: number | null): void {
     this.inspected = year;
     this.hoveredYear = null;
@@ -339,6 +359,7 @@ export class StudyPageComponent implements OnInit, OnDestroy {
     return {
       term: sameTopic ? this.params?.get('term') : null,
       order: sameTopic ? this.params?.get('order') : null,
+      sort: sameTopic ? this.params?.get('sort') : null,
       terms: sameTopic ? this.params?.get('terms') : null,
       offset: sameTopic ? this.params?.get('offset') : null,
     };
