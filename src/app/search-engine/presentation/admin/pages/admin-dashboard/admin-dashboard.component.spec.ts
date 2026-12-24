@@ -24,4 +24,12 @@ describe('AdminDashboardComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('the skip link moves the focus without leaving the page', () => {
+    const link: HTMLElement = fixture.nativeElement.querySelector('a[href="#contenido"]');
+    const click = new MouseEvent('click', { cancelable: true });
+    link.dispatchEvent(click);
+    expect(click.defaultPrevented).toBeTrue();
+    expect(document.activeElement?.id).toBe('contenido');
+  });
 });

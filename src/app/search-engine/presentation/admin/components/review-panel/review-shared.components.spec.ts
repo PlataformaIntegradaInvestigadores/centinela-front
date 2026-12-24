@@ -38,6 +38,17 @@ describe('review shared components', () => {
     expect(fixture.nativeElement.textContent).toContain('PARTIAL_GENERATION');
   });
 
+  it('reasons say when only the policy settings held the output', () => {
+    const fixture = TestBed.createComponent(ReviewReasonsComponent);
+    fixture.componentInstance.codes = ['HUMAN_REVIEW_REQUIRED'];
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('no se detectaron defectos');
+    fixture.componentInstance.codes = ['HUMAN_REVIEW_REQUIRED', 'PARTIAL_GENERATION'];
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('no se detectaron defectos');
+    expect(fixture.nativeElement.textContent).toContain('faltan pares');
+  });
+
   it('error shows its trace and runs its action', () => {
     const fixture = TestBed.createComponent(ReviewErrorComponent);
     const error = fixture.componentInstance;

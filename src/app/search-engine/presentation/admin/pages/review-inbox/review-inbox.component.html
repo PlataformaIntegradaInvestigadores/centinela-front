@@ -3,7 +3,8 @@
     <h1 class="cv-title">Revisión humana</h1>
     <p class="cv-lede" aria-live="polite">
       <ng-container *ngIf="!loading && !error && status === 'pending' && cases.length; else plain">
-        <strong class="cv-num">{{ cases.length }}</strong>
+        <ng-container *ngIf="nextCursor">Más de </ng-container
+        ><strong class="cv-num">{{ cases.length }}</strong>
         {{ cases.length === 1 ? 'expediente espera' : 'expedientes esperan' }} tu
         decisión<ng-container *ngIf="nextDeadline"
           >; el primero vence en <strong class="cv-num">{{ nextDeadline }}</strong></ng-container

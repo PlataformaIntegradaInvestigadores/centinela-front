@@ -1,43 +1,57 @@
 <!-- log-viewer.component.html -->
 <div class="container mx-auto p-4">
-  <h1 class="text-2xl font-bold mb-4">Log Viewer</h1>
+  <h1 class="text-2xl font-bold mb-4">Registro de eventos</h1>
 
-  <form (ngSubmit)="fetchLogs()" class="mb-4">
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+  <form (ngSubmit)="filter()" class="mb-4">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
       <input
         type="text"
-        placeholder="Keyword"
+        placeholder="Palabra clave"
+        aria-label="Palabra clave"
         [(ngModel)]="keyword"
         name="keyword"
         class="p-2 border border-gray-300 rounded"
       />
-      <input
-        type="date"
-        placeholder="Start Date"
-        [(ngModel)]="startDate"
-        name="startDate"
-        class="p-2 border border-gray-300 rounded"
-      />
-      <input
-        type="date"
-        placeholder="End Date"
-        [(ngModel)]="endDate"
-        name="endDate"
-        class="p-2 border border-gray-300 rounded"
-      />
+      <label class="cv-label">
+        Desde
+        <input
+          type="date"
+          [(ngModel)]="startDate"
+          name="startDate"
+          class="w-full p-2 border border-gray-300 rounded"
+        />
+      </label>
+      <label class="cv-label">
+        Hasta
+        <input
+          type="date"
+          [(ngModel)]="endDate"
+          name="endDate"
+          class="w-full p-2 border border-gray-300 rounded"
+        />
+      </label>
     </div>
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
-      <select [(ngModel)]="logLevel" name="logLevel" class="p-2 border border-gray-300 rounded">
-        <option value="">All Levels</option>
+      <select
+        [(ngModel)]="logLevel"
+        name="logLevel"
+        aria-label="Nivel"
+        class="p-2 border border-gray-300 rounded"
+      >
+        <option value="">Todos los niveles</option>
         <option value="DEBUG">DEBUG</option>
         <option value="INFO">INFO</option>
         <option value="WARNING">WARNING</option>
         <option value="ERROR">ERROR</option>
         <option value="CRITICAL">CRITICAL</option>
       </select>
-      <button type="submit" class="p-2 bg-blue-500 text-white rounded">Filter</button>
+      <button type="submit" class="p-2 bg-blue-500 text-white rounded">Filtrar</button>
     </div>
   </form>
+
+  <p *ngIf="failed" class="cv-notice cv-notice-red" role="alert">
+    No se pudo consultar el registro. Inténtalo más tarde.
+  </p>
 
   <div *ngIf="logs && logs.length">
     <div *ngFor="let log of logs" class="mb-2 p-2 border border-gray-300 rounded">
@@ -47,15 +61,15 @@
 
   <div *ngIf="totalLogs > 0" class="mt-4 flex justify-between items-center">
     <button (click)="prevPage()" [disabled]="currentPage === 1" class="p-2 bg-gray-300 rounded">
-      Previous
+      Anterior
     </button>
-    <span>Page {{ currentPage }} of {{ totalPages }}</span>
+    <span>Página {{ currentPage }} de {{ totalPages }}</span>
     <button
       (click)="nextPage()"
       [disabled]="currentPage === totalPages"
       class="p-2 bg-gray-300 rounded"
     >
-      Next
+      Siguiente
     </button>
   </div>
 </div>
