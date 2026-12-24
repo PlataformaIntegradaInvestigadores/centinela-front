@@ -446,6 +446,18 @@
                   Reintentar artículos
                 </button>
               </div>
+              <div class="article-sort">
+                <label for="article-sort">Ordenar artículos</label>
+                <select
+                  id="article-sort"
+                  [ngModel]="effectiveDocumentSort"
+                  (ngModelChange)="setDocumentSort($event)"
+                >
+                  <option *ngIf="selected" value="affinity">Mayor afinidad</option>
+                  <option value="year_desc">Año más reciente</option>
+                  <option value="year_asc">Año más antiguo</option>
+                </select>
+              </div>
               <ng-container *ngIf="documents as docs">
                 <p *ngIf="!docs.items.length" role="status">
                   No hay artículos para esta selección. Cambia el término o amplía el intervalo.
@@ -458,7 +470,7 @@
                     {{
                       docs.order === 'descending_assignment_share_then_article_id'
                         ? 'Ordenados por afinidad con el tema.'
-                        : 'Ordenados por año.'
+                        : docs.order === 'descending_year_then_article_id' ? 'Ordenados del año más reciente al más antiguo.' : 'Ordenados del año más antiguo al más reciente.'
                     }}
                   </p>
                   <ul class="article-cards">

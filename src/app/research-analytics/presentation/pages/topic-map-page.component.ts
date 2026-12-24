@@ -13,6 +13,7 @@ import { integerParam, termLabel, topicLabel, ViewState } from './view-state';
 import { Subject, of } from 'rxjs';
 import { catchError, map, switchMap, takeUntil } from 'rxjs/operators';
 import {
+  DocumentSort,
   TopicDocuments,
   TopicMap,
   TopicMapService,
@@ -32,6 +33,7 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
   termState = '';
   term = '';
   allDocuments = false;
+  documentSort: DocumentSort = 'affinity';
   evidenceOpen = true;
   relationsOpen = true;
   similarityHelpOpen = false;
@@ -177,6 +179,7 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
               this.offset,
               this.term,
               this.allDocuments,
+              this.effectiveDocumentSort,
             )
             .pipe(
               catchError((e) => {
@@ -213,6 +216,9 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
         this.restoreTopic = p.get('topic') || '';
         this.restoreTerm = (p.get('term') || '').slice(0, 80);
         const offset = integerParam(p.get('offset'), 0, 1000000) || 0;
+        const sorting = p.get('sort');
+        this.documentSort =
+          sorting === 'year_desc' || sorting === 'year_asc' ? sorting : 'affinity';
         this.restoreAll = p.get('order') === 'all' || (!p.has('order') && offset > 0);
         this.restoreOffset = this.restoreAll ? Math.floor(offset / 20) * 20 : 0;
         this.load();
@@ -228,6 +234,7 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
       similarity: this.appliedThreshold,
       term: this.term || null,
       order: this.allDocuments ? 'all' : null,
+      sort: this.documentSort,
       offset: this.offset || null,
     };
   }
@@ -242,6 +249,7 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
         offset: this.offset || null,
         term: this.term,
         order: this.allDocuments ? 'all' : null,
+        sort: this.documentSort,
       },
       replace,
     );
@@ -253,6 +261,7 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
     this.search = '';
     this.selected = this.term = '';
     this.allDocuments = false;
+    this.documentSort = 'affinity';
     this.termLimit = 10;
     this.evidenceOpen = this.relationsOpen = true;
     this.similarityHelpOpen = false;
@@ -348,6 +357,16 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
     this.sync();
     this.selection.next();
     if (jump) this.documentHeading?.nativeElement.focus();
+  }
+  get effectiveDocumentSort(): DocumentSort {
+    return !this.selected && this.documentSort === 'affinity' ? 'year_desc' : this.documentSort;
+  }
+  setDocumentSort(value: DocumentSort) {
+    if (!['affinity', 'year_desc', 'year_asc'].includes(value)) return;
+    this.documentSort = value;
+    this.offset = 0;
+    this.sync();
+    this.selection.next();
   }
   showDocuments(all: boolean) {
     this.documentHeading?.nativeElement.focus();
@@ -460,6 +479,7 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
       mapThreshold: this.appliedThreshold,
       mapOffset: this.offset || null,
       mapOrder: this.allDocuments ? 'all' : null,
+      mapSort: this.documentSort,
     };
   }
 

@@ -359,6 +359,7 @@ export class StudyPageComponent implements OnInit, OnDestroy {
     return {
       term: sameTopic ? this.params?.get('term') : null,
       order: sameTopic ? this.params?.get('order') : null,
+      sort: sameTopic ? this.params?.get('sort') : null,
       terms: sameTopic ? this.params?.get('terms') : null,
       offset: sameTopic ? this.params?.get('offset') : null,
     };

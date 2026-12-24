@@ -102,6 +102,22 @@ describe('TopicMapPageComponent', () => {
     expect(service.map).not.toHaveBeenCalled();
     expect(page.rangeError).toBe('');
   });
+  it('keeps the selected sorting when expanding and paginating documents', () => {
+    page.select('topic-0');
+    expect(page.effectiveDocumentSort).toBe('affinity');
+    page.showDocuments(true);
+    expect(service.documents.calls.mostRecent().args[7]).toBe('affinity');
+    page.setDocumentSort('year_desc');
+    page.page(20);
+    expect(service.documents.calls.mostRecent().args[7]).toBe('year_desc');
+    expect(page.documentLink('article').mapSort).toBe('year_desc');
+    page.setDocumentSort('year_asc');
+    expect(page.offset).toBe(0);
+    expect(service.documents.calls.mostRecent().args[7]).toBe('year_asc');
+    page.reset();
+    expect(page.documentSort).toBe('affinity');
+    expect(page.effectiveDocumentSort).toBe('year_desc');
+  });
   it('loads real contracts and uses square root radius for proportional areas', () => {
     expect(page.state).toBe('ready');
     expect(page.radius(3)).toBe(20);
@@ -147,7 +163,7 @@ describe('TopicMapPageComponent', () => {
     page.reload();
     page.start = '2021';
     page.select('topic-0');
-    expect(service.documents).toHaveBeenCalledWith(map, 'topic-0', '2020', '', 0, '', false);
+    expect(service.documents).toHaveBeenCalledWith(map, 'topic-0', '2020', '', 0, '', false, 'affinity');
     page.showDocuments(true);
     page.page(20);
     expect(page.offset).toBe(20);
@@ -174,10 +190,10 @@ describe('TopicMapPageComponent', () => {
     expect(page.termLimit).toBe(20);
     expect(page.terms?.items[0].share).toBeCloseTo(2 / 3);
     expect(service.terms).toHaveBeenCalledTimes(2);
-    expect(service.documents).toHaveBeenCalledWith(map, 'topic-0', '', '', 0, 'term', false);
+    expect(service.documents).toHaveBeenCalledWith(map, 'topic-0', '', '', 0, 'term', false, 'affinity');
     page.showDocuments(true);
     page.page(20);
-    expect(service.documents).toHaveBeenCalledWith(map, 'topic-0', '', '', 20, 'term', true);
+    expect(service.documents).toHaveBeenCalledWith(map, 'topic-0', '', '', 20, 'term', true, 'affinity');
     page.selectTerm('term');
     expect(page.term).toBe('');
     expect(page.offset).toBe(0);
@@ -192,7 +208,7 @@ describe('TopicMapPageComponent', () => {
     page.reload();
     expect(page.selected).toBe('topic-0');
     expect(service.terms).toHaveBeenCalledWith(map, 'topic-0', '2020', '');
-    expect(service.documents).toHaveBeenCalledWith(map, 'topic-0', '2020', '', 0, 'term', false);
+    expect(service.documents).toHaveBeenCalledWith(map, 'topic-0', '2020', '', 0, 'term', false, 'affinity');
   });
   it('does not label unfiltered articles as a term result when an old service ignores the term', () => {
     page.select('topic-0');
@@ -247,6 +263,7 @@ describe('TopicMapPageComponent', () => {
       similarity: 0.6,
       term: 'term',
       order: 'all',
+      sort: 'affinity',
       offset: 20,
     });
     expect(params.value.get('offset')).toBe('20');
@@ -257,7 +274,7 @@ describe('TopicMapPageComponent', () => {
       '2021',
       20,
       'term',
-      true,
+      true, 'affinity',
     );
     page.page(20);
     expect(page.offset).toBe(20);
@@ -270,9 +287,10 @@ describe('TopicMapPageComponent', () => {
       similarity: 0.1,
       term: null,
       order: null,
+      sort: 'affinity',
       offset: null,
     });
-    expect(service.documents).toHaveBeenCalledWith(map, 'topic-0', '', '', 0, '', false);
+    expect(service.documents).toHaveBeenCalledWith(map, 'topic-0', '', '', 0, '', false, 'affinity');
     params.next(convertToParamMap({ start: '2022', end: '2020' }));
     expect(page.state).toBe('invalid');
     expect(page.data).toBeNull();
@@ -568,7 +586,7 @@ describe('TopicMapPageComponent with router state', () => {
     expect(page.selected).toBe('topic-0');
     expect(page.offset).toBe(20);
     expect(service.terms).toHaveBeenCalledWith(map, 'topic-0', '2019', '2021');
-    expect(service.documents).toHaveBeenCalledWith(map, 'topic-0', '2019', '2021', 20, '', true);
+    expect(service.documents).toHaveBeenCalledWith(map, 'topic-0', '2019', '2021', 20, '', true, 'affinity');
     expect(router.navigate).toHaveBeenCalled();
     const written = router.navigate.calls.mostRecent().args[1]?.queryParams;
     expect(written).toEqual(

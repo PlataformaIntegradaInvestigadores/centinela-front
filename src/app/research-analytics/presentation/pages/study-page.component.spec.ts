@@ -228,6 +228,7 @@ describe('StudyPageComponent', () => {
       term: 'graph',
       order: 'all',
       terms: 'open',
+      sort: 'year_desc',
       offset: '20',
       view: 'explanation',
       explain: '2021',
@@ -246,6 +247,7 @@ describe('StudyPageComponent', () => {
       term: 'graph',
       order: 'all',
       terms: 'open',
+      sort: 'year_desc',
       offset: '20',
     });
     page.openPanel('series');

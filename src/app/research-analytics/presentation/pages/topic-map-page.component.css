@@ -382,3 +382,15 @@
   font-size: 0.8rem;
   color: var(--ink);
 }
+
+.article-sort {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 0.75rem 0;
+}
+.article-sort select {
+  max-width: 100%;
+  min-height: 44px;
+}

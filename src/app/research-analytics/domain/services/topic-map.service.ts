@@ -24,10 +24,14 @@ export interface TopicMap {
   coverage: string;
   space: string;
 }
+export type DocumentSort = 'affinity' | 'year_desc' | 'year_asc';
 export interface TopicDocuments {
   term?: string | null;
   total: number;
-  order?: 'descending_assignment_share_then_article_id' | 'year_then_article_id';
+  order?:
+    | 'descending_assignment_share_then_article_id'
+    | 'year_then_article_id'
+    | 'descending_year_then_article_id';
   items: {
     article_id: string;
     title: string;
@@ -73,11 +77,13 @@ export class TopicMapService {
     offset: number,
     term = '',
     all = false,
+    sort?: DocumentSort,
   ) {
     let params = this.topicFilters(map, topic, start, end)
       .set('offset', offset)
       .set('limit', all || !topic ? 20 : 5)
       .set('representative', !!topic && !all);
+    if (sort) params = params.set('sort', sort);
     if (term) params = params.set('term', term);
     return this.http.get<TopicDocuments>(`${environment.apiAnalytics}/topic-map/documents`, {
       params,
