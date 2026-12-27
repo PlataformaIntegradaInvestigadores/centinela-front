@@ -242,6 +242,7 @@ export class CorpusPageComponent implements OnInit, OnDestroy {
           threshold: params.get('mapThreshold'),
           offset: params.get('mapOffset'),
           order: params.get('mapOrder'),
+          sort: params.get('mapSort'),
           terms: params.get('mapTerms'),
         }
       : null;
@@ -260,6 +261,7 @@ export class CorpusPageComponent implements OnInit, OnDestroy {
             'mapThreshold',
             'mapOffset',
             'mapOrder',
+            'mapSort',
             'mapTerms',
           ].map((key) => [key, this.route.snapshot.queryParamMap.get(key)]),
         ),

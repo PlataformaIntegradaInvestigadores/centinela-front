@@ -11,8 +11,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
 import { integerParam, termLabel, topicLabel, ViewState } from './view-state';
 import { Subject, of } from 'rxjs';
-import { catchError, switchMap, takeUntil } from 'rxjs/operators';
+import { catchError, map, switchMap, takeUntil } from 'rxjs/operators';
 import {
+  DocumentSort,
   TopicDocuments,
   TopicMap,
   TopicMapService,
@@ -32,7 +33,10 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
   termState = '';
   term = '';
   allDocuments = false;
-  expanded = false;
+  documentSort: DocumentSort = 'affinity';
+  evidenceOpen = true;
+  relationsOpen = true;
+  similarityHelpOpen = false;
   search = '';
   termLimit = 10;
   previewNode?: TopicNode;
@@ -41,19 +45,22 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
   private readonly termRequests = new Subject<void>();
   start = '';
   end = '';
-  threshold = 0.2;
+  readonly defaultThreshold = 0.1;
+  threshold = this.defaultThreshold;
+  similarityDraft: number | null = 10;
+  availableYears: number[] = [];
   selected = '';
   offset = 0;
   state = 'loading';
   documentState = '';
   appliedStart = '';
   appliedEnd = '';
-  private readonly refresh = new Subject<void>();
+  private readonly refresh = new Subject<boolean>();
   private readonly selection = new Subject<void>();
   private readonly destroyed = new Subject<void>();
   readonly label = topicLabel;
   readonly termLabel = termLabel;
-  appliedThreshold = 0.2;
+  appliedThreshold = this.defaultThreshold;
   rangeError = '';
   width = 720;
   release?: string;
@@ -61,14 +68,13 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
   private restoreOffset = 0;
   private restoreTerm = '';
   private restoreAll = false;
-  private restoreExpanded = false;
   private observer?: ResizeObserver;
   private location?: ViewState;
   @ViewChild('graph') set graph(el: ElementRef<HTMLElement> | undefined) {
     this.observer?.disconnect();
     if (!el || typeof ResizeObserver === 'undefined') return;
     this.observer = new ResizeObserver(([entry]) => {
-      const width = Math.max(240, Math.min(720, Math.floor(entry.contentRect.width)));
+      const width = Math.max(240, Math.min(1200, Math.floor(entry.contentRect.width)));
       if (width === this.width) return;
       this.width = width;
       this.view?.detectChanges();
@@ -88,16 +94,10 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
   ngOnInit() {
     this.refresh
       .pipe(
-        switchMap(() => {
+        switchMap((keepEvidence) => {
           this.state = 'loading';
-          this.documentState = '';
-          this.data = null;
-          this.selected = '';
           this.clearPreview();
           this.activeEdge = undefined;
-          this.documents = null;
-          this.termRequests.next();
-          this.selection.next();
           this.appliedStart = this.start;
           this.appliedEnd = this.end;
           this.appliedThreshold = this.threshold;
@@ -106,27 +106,35 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
               this.state = this.error(e);
               return of(null);
             }),
+            map((data) => ({ data, keepEvidence })),
           );
         }),
         takeUntil(this.destroyed),
       )
-      .subscribe((data) => {
+      .subscribe(({ data, keepEvidence }) => {
         this.data = data;
         if (data) {
+          data.nodes = [...data.nodes].sort(
+            (a, b) => b.count - a.count || this.compareIds(a.topic_id, b.topic_id),
+          );
+          data.edges = [...data.edges].sort(
+            (a, b) =>
+              b.weight - a.weight ||
+              this.compareIds(a.source, b.source) ||
+              this.compareIds(a.target, b.target),
+          );
           this.state = data.denominator ? 'ready' : 'empty';
           this.release = data.release_id;
-          if (data.nodes.some((t) => t.topic_id === this.restoreTopic)) {
-            this.selected = this.restoreTopic;
-            this.term = this.restoreTerm;
-            this.allDocuments = this.restoreAll;
-            this.expanded = this.restoreExpanded;
-            this.offset = this.restoreOffset;
+          this.availableYears = data.available_years || [];
+          this.selected = data.nodes.some((t) => t.topic_id === this.restoreTopic)
+            ? this.restoreTopic
+            : '';
+          this.term = this.restoreTerm;
+          this.allDocuments = this.restoreAll;
+          this.offset = this.restoreOffset;
+          if (!keepEvidence) {
             this.termRequests.next();
             this.selection.next();
-          } else {
-            this.term = '';
-            this.allDocuments = this.expanded = false;
-            this.offset = 0;
           }
           this.restoreTopic = '';
           this.restoreOffset = 0;
@@ -139,7 +147,7 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
           this.terms = null;
           this.termLimit = 10;
           this.termState = '';
-          if (!this.data || !this.selected) return of(null);
+          if (!this.data) return of(null);
           this.termState = 'loading';
           return this.service
             .terms(this.data, this.selected, this.appliedStart, this.appliedEnd)
@@ -160,7 +168,7 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
       .pipe(
         switchMap(() => {
           this.documents = null;
-          if (!this.data || !this.selected) return of(null);
+          if (!this.data) return of(null);
           this.documentState = 'loading';
           return this.service
             .documents(
@@ -171,6 +179,7 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
               this.offset,
               this.term,
               this.allDocuments,
+              this.effectiveDocumentSort,
             )
             .pipe(
               catchError((e) => {
@@ -201,12 +210,15 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
       this.location.listen((p) => {
         this.start = p.get('start') || '';
         this.end = p.get('end') || '';
-        this.threshold = p.has('threshold') ? Number(p.get('threshold')) : 0.2;
+        this.threshold = p.has('threshold') ? Number(p.get('threshold')) : this.defaultThreshold;
         this.release = p.get('release') || undefined;
+        this.similarityDraft = Math.round(this.threshold * 10000) / 100;
         this.restoreTopic = p.get('topic') || '';
         this.restoreTerm = (p.get('term') || '').slice(0, 80);
-        this.restoreExpanded = p.get('terms') === 'open';
         const offset = integerParam(p.get('offset'), 0, 1000000) || 0;
+        const sorting = p.get('sort');
+        this.documentSort =
+          sorting === 'year_desc' || sorting === 'year_asc' ? sorting : 'affinity';
         this.restoreAll = p.get('order') === 'all' || (!p.has('order') && offset > 0);
         this.restoreOffset = this.restoreAll ? Math.floor(offset / 20) * 20 : 0;
         this.load();
@@ -222,7 +234,7 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
       similarity: this.appliedThreshold,
       term: this.term || null,
       order: this.allDocuments ? 'all' : null,
-      terms: this.expanded ? 'open' : null,
+      sort: this.documentSort,
       offset: this.offset || null,
     };
   }
@@ -233,34 +245,55 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
         topic: this.selected,
         start: this.appliedStart,
         end: this.appliedEnd,
-        threshold: this.appliedThreshold === 0.2 ? null : this.appliedThreshold,
+        threshold: this.appliedThreshold === this.defaultThreshold ? null : this.appliedThreshold,
         offset: this.offset || null,
         term: this.term,
         order: this.allDocuments ? 'all' : null,
-        terms: this.expanded ? 'open' : null,
+        sort: this.documentSort,
       },
       replace,
     );
   }
   reset(): void {
     this.start = this.end = '';
-    this.threshold = 0.2;
+    this.threshold = this.defaultThreshold;
+    this.similarityDraft = this.defaultThreshold * 100;
+    this.search = '';
     this.selected = this.term = '';
-    this.allDocuments = this.expanded = false;
+    this.allDocuments = false;
+    this.documentSort = 'affinity';
+    this.termLimit = 10;
+    this.evidenceOpen = this.relationsOpen = true;
+    this.similarityHelpOpen = false;
     this.reload();
   }
-  reload(): void {
+  setSimilarity(value: number | null): void {
+    if (value === null || !Number.isFinite(value) || value < 0 || value > 100) {
+      this.similarityDraft = Math.round(this.threshold * 10000) / 100;
+      this.rangeError = 'Introduce una similitud entre 0 % y 100 %.';
+      return;
+    }
+    this.rangeError = '';
+    if (value === Math.round(this.threshold * 10000) / 100) return;
+    this.threshold = value / 100;
+    const keepEvidence =
+      !!this.data &&
+      String(this.data.start_year ?? '') === this.start &&
+      String(this.data.end_year ?? '') === this.end;
+    this.reload(keepEvidence);
+  }
+  reload(keepEvidence = false): void {
     if (!this.validFilters()) return;
     this.restoreTopic = this.selected;
     this.restoreTerm = this.term;
     this.restoreAll = this.allDocuments;
-    this.restoreExpanded = this.expanded;
-    this.restoreOffset = this.offset = 0;
+    if (!keepEvidence) this.offset = 0;
+    this.restoreOffset = this.offset;
     this.appliedStart = this.start;
     this.appliedEnd = this.end;
     this.appliedThreshold = this.threshold;
     this.sync();
-    this.load();
+    this.load(keepEvidence);
   }
   private validFilters(): boolean {
     const years = [this.start, this.end].filter((v) => v !== '' && v != null).map(Number);
@@ -272,19 +305,21 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
             !Number.isFinite(this.threshold) ||
             this.threshold < 0 ||
             this.threshold > 1
-          ? 'Introduce una similitud de 0 a 1.'
+          ? 'Introduce una similitud entre 0 % y 100 %.'
           : '';
     return !this.rangeError;
   }
-  private load(): void {
+  private load(keepEvidence = false): void {
     if (!this.validFilters()) {
       this.data = null;
       this.state = 'invalid';
       return;
     }
-    this.refresh.next();
+    this.refresh.next(keepEvidence);
   }
   select(topic: string, focus = false) {
+    this.evidenceOpen = true;
+    this.relationsOpen = true;
     if (topic !== this.selected) {
       if (this.activeEdge?.source !== topic && this.activeEdge?.target !== topic)
         this.activeEdge = undefined;
@@ -292,7 +327,6 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
       this.term = '';
       this.offset = 0;
       this.allDocuments = false;
-      this.expanded = false;
       this.sync();
       this.termRequests.next();
       this.selection.next();
@@ -300,20 +334,21 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
     if (focus) this.focusEvidence();
   }
   focusEvidence() {
-    requestAnimationFrame(() => this.associated?.nativeElement.focus());
+    requestAnimationFrame(() => {
+      const heading = this.associated?.nativeElement;
+      if (!heading) return;
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView({ block: 'center' });
+    });
   }
   clearTopic() {
     this.activeEdge = undefined;
+    this.search = '';
     this.select('');
   }
   selectEdge(edge: TopicMap['edges'][number]) {
     this.activeEdge = edge;
     this.select(edge.source);
-  }
-  toggleTerms() {
-    this.expanded = !this.expanded;
-    this.termLimit = 10;
-    this.sync();
   }
   selectTerm(term: string, jump = false) {
     this.term = this.term === term ? '' : term;
@@ -322,6 +357,16 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
     this.sync();
     this.selection.next();
     if (jump) this.documentHeading?.nativeElement.focus();
+  }
+  get effectiveDocumentSort(): DocumentSort {
+    return !this.selected && this.documentSort === 'affinity' ? 'year_desc' : this.documentSort;
+  }
+  setDocumentSort(value: DocumentSort) {
+    if (!['affinity', 'year_desc', 'year_asc'].includes(value)) return;
+    this.documentSort = value;
+    this.offset = 0;
+    this.sync();
+    this.selection.next();
   }
   showDocuments(all: boolean) {
     this.documentHeading?.nativeElement.focus();
@@ -346,10 +391,7 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
   }
 
   get visibleVocabulary() {
-    const items = (this.terms?.items || []).filter((item) => item.article_count > 0);
-    return this.expanded
-      ? items
-      : items.filter((item) => item.share >= 0.05 || item.term === this.term);
+    return (this.terms?.items || []).filter((item) => item.article_count > 0);
   }
 
   get displayedTerms() {
@@ -368,6 +410,16 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
     return [this.label(node), ...(node.search_terms || node.terms).map(termLabel)];
   }
 
+  chooseSuggestion(option: string): void {
+    this.search = option;
+    const topic = this.data?.nodes.find(
+      (node) => this.normalizeSearch(this.label(node)) === this.normalizeSearch(option),
+    );
+    if (topic) this.select(topic.topic_id, true);
+  }
+  suggestionKind(option: string): string {
+    return this.data?.nodes.some((node) => this.label(node) === option) ? 'Tema' : 'Término';
+  }
   get suggestions(): string[] {
     const query = this.normalizeSearch(this.search);
     if (query.length < 2 || query.length > 80) return [];
@@ -420,19 +472,19 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
     return {
       article,
       release: this.release,
-      mapTopic: this.selected,
+      mapTopic: this.selected || 'all',
       mapTerm: this.term || null,
       mapStart: this.appliedStart || null,
       mapEnd: this.appliedEnd || null,
       mapThreshold: this.appliedThreshold,
       mapOffset: this.offset || null,
       mapOrder: this.allDocuments ? 'all' : null,
-      mapTerms: this.expanded ? 'open' : null,
+      mapSort: this.documentSort,
     };
   }
 
   get pageSize(): number {
-    return this.allDocuments ? 20 : 5;
+    return !this.selected || this.allDocuments ? 20 : 5;
   }
   page(delta: number) {
     const next = Math.max(0, this.offset + delta);
@@ -442,31 +494,58 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
     this.sync();
     this.selection.next();
   }
+  private compareIds(a: string, b: string): number {
+    return a.localeCompare(b, undefined, { numeric: true });
+  }
   coordinate(id: string, axis: 'x' | 'y') {
-    const index = this.data?.nodes.findIndex((n) => n.topic_id === id) || 0;
+    const index = this.data?.nodes.findIndex((node) => node.topic_id === id) ?? 0;
+    if (!this.compactGraph) {
+      const rows = this.desktopRows;
+      return axis === 'x'
+        ? this.width * (index < rows ? 0.29 : 0.71)
+        : 27 + ((index % rows) * (this.height - 54)) / Math.max(1, rows - 1);
+    }
     const angle = (2 * Math.PI * index) / (this.data?.nodes.length || 1);
     return axis === 'x'
-      ? this.width / 2 + (this.width / 2 - Math.min(130, this.width * 0.205)) * Math.cos(angle)
-      : this.height / 2 + (this.height / 2 - 65) * Math.sin(angle);
+      ? this.width / 2 + (this.width / 2 - 28) * Math.cos(angle)
+      : this.height / 2 + (this.height / 2 - 28) * Math.sin(angle);
+  }
+  private get desktopRows(): number {
+    return Math.max(1, Math.ceil((this.data?.nodes.length || 0) / 2));
   }
   get height(): number {
-    return this.width < 450 ? 370 : 460;
+    return this.compactGraph ? 318 : Math.max(210, 44 * this.desktopRows + 10);
+  }
+  labelSide(node: TopicNode): -1 | 1 {
+    return this.nodeNumber(node) <= this.desktopRows ? -1 : 1;
+  }
+  edgePath(edge: TopicMap['edges'][number]): string {
+    const sx = this.coordinate(edge.source, 'x');
+    const sy = this.coordinate(edge.source, 'y');
+    const tx = this.coordinate(edge.target, 'x');
+    const ty = this.coordinate(edge.target, 'y');
+    if (this.compactGraph || sx !== tx) return `M ${sx} ${sy} L ${tx} ${ty}`;
+    const bend = Math.min(145, 30 + Math.abs(ty - sy) * 0.35);
+    const cx = sx + (sx < this.width / 2 ? bend : -bend);
+    return `M ${sx} ${sy} C ${cx} ${sy}, ${cx} ${ty}, ${tx} ${ty}`;
   }
   get selectedNode() {
     return this.data?.nodes.find((n) => n.topic_id === this.selected);
   }
   get compactGraph(): boolean {
-    return this.width < 415 || ((this.data?.nodes.length || 0) > 14 && this.width < 1000);
+    return this.width < 650;
   }
   nodeNumber(node: TopicNode): number {
     return (this.data?.nodes.findIndex((item) => item.topic_id === node.topic_id) ?? -1) + 1;
   }
+  nodeOrdinal(node: TopicNode): string {
+    return this.nodeNumber(node) + '.º';
+  }
   nodeCaption(node: TopicNode): string {
-    const number = this.nodeNumber(node);
-    if (this.compactGraph && number > 0) return String(number);
-    const caption = this.label(node, 1);
-    const limit = this.width < 450 ? 11 : 19;
-    return caption.length > limit ? caption.slice(0, limit) + '…' : caption;
+    if (this.compactGraph) return this.nodeOrdinal(node);
+    const caption = this.label(node, 2);
+    const limit = Math.max(16, Math.floor((this.width * 0.29 - 46) / 7));
+    return caption.length > limit ? caption.slice(0, limit - 1) + '…' : caption;
   }
   nodeName(id: string): string {
     const n = this.data?.nodes.find((t) => t.topic_id === id);
@@ -474,7 +553,7 @@ export class TopicMapPageComponent implements OnInit, OnDestroy {
   }
   radius(count: number) {
     return (
-      Math.min(38, this.width * 0.065) *
+      (this.compactGraph ? 18 : 20) *
       Math.sqrt(count / Math.max(1, ...(this.data?.nodes.map((n) => n.count) || [])))
     );
   }
